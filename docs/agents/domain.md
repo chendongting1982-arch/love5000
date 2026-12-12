@@ -2,10 +2,9 @@
 
 This repo uses a single-context domain-doc layout for engineering skills.
 
-## Before exploring, read these
+## When to consult domain documents
 
-- `CONTEXT.md` at the repo root, if it exists.
-- `docs/adr/`, if it exists, for architectural decisions that touch the area being changed.
+Use CONTEXT.md for domain terminology and relevant docs/adr/ entries for design decisions affecting the change, when those files exist.
 
 If these files do not exist, proceed silently. Do not flag their absence or create them upfront. Producer workflows such as `grill-with-docs` can create them lazily when domain terms or decisions are resolved.
 

@@ -54,9 +54,9 @@
 
 生成读取当天的快照；没有新数据则失败。AI 项目不足十个时如实标注数量，不补入旧数据。
 视频由后向前倒数，每项展示名称、今日新增 Star、实际用途和来源日期；保留配音与字幕文件。
-新版默认使用 MiMo TTS 和真实音轨转写字幕，需私有 `MIMO_API_KEY`；显式 legacy 回退仍使用
+新版默认使用 MiMo TTS 和真实音轨转写字幕，需私有 `model.properties → mimo.api-key`；显式 legacy 回退仍使用
 Edge TTS `zh-CN-YunxiNeural`。失败时明确报告失败，不生成“静音成功”视频。
-中文项目介绍通过用户明确提供的 DeepSeek Key 调用官方 API；`INTRO_API_KEY` 优先于旧 OpenCode 配置。
+中文简介由根 `model.properties` 的 `service.skill-finder` 和对应提供方配置决定。
 非 OpenCode 模型地址未配置通用密钥时，不会回退读取本机 OpenCode 凭据。
 
 手动运行：

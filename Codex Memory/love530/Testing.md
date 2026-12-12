@@ -2,7 +2,7 @@
 project: love530
 type: testing
 module: all
-updated: 2026-05-10
+updated: 2026-12-13
 ---
 
 # Testing
@@ -14,7 +14,7 @@ updated: 2026-05-10
 - AssertJ
 - Maven Surefire 2.22.2
 
-## 必跑命令
+## 按影响范围选择测试命令
 
 ```bash
 mvn test

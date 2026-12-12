@@ -2,7 +2,7 @@
 project: love530
 type: rules
 module: all
-updated: 2026-05-10
+updated: 2026-12-13
 ---
 
 # Development Rules
@@ -56,9 +56,9 @@ mybatis:
 
 ## 配置安全
 
-- 新增配置优先使用环境变量。
+- 模型配置只读根目录私有 `model.properties`。非模型配置遵守各模块约定。
 - OSS 配置使用 `love530.oss` 前缀。
-- OpenAI 配置使用 `openai` 前缀，并优先读取 `OPENAI_API_KEY`。
+- 图片生成使用 `image.*`，模型密钥不从环境变量读取。
 - `website` 数据库密码使用环境变量，例如 `${WEBSITE_DB_PASSWORD}`。
 - `lovestory` OSS 和数据库配置不得写入真实密钥。
 

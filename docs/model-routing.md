@@ -10,11 +10,11 @@
 | DeepSeek / 文本 | `deepseek-flash`、`deepseek-v4-pro` | 已用现有私有凭据查询 `/models`，两个模型均被列出，未执行收费生成 |
 | Xiaomi MiMo / 文本 | `mimo-v2.6-pro`、`mimo-v2.6-flash` | 复用现有私有 MiMo Key；目录核验及统一网关真实生成均已通过（Pro JSON、Flash 文本），支持全局选择和局部覆盖 |
 | Strata / 本机文本 | Qwen3.8-Flash-Next IQ3_S，9999 | 当前离线；安装完整时可从选择器启动，读取真实模型 ID，首次生成加载权重 |
-| Skill Finder / 文本 | `INTRO_API_BASE`、`INTRO_MODEL` | 读取私有 .env 及引用的密钥文件；相同地址与密钥来源合并展示 |
-| 个人 Agent / 文本 | `PERSONAL_AGENT_*` | 显式配置提供方时纳入目录，也可直接使用统一 DeepSeek |
-| OpenAI 兼容 / 文本 | `OPENAI_BASE_URL`、`OPENAI_API_KEY` | 当前环境未配置 Key，配置后读取真实目录 |
+| Skill Finder / 文本 | `service.skill-finder` | 使用所选提供方的私有配置 |
+| 个人 Agent / 文本 | `service.personal-agent` | 同一入口 |
+| OpenAI 兼容 / 文本 | `<provider>.*` | 以配置和目录核验为准 |
 | 图片工作台 / 图片 | `gpt-image-2.5-sunburst`、`gpt-image-2.5-flare` | 配置预设，未用提供方密钥核验；工作台独立选择 |
-| Python A / 截图 | `VISION_MODEL`，默认 `gpt-4o-mini` | 保留原视觉配置 |
+| Python A / 截图 | `vision.model` | 同一文件的视觉配置 |
 | Skill Finder / 语音 | MiMo TTS、Whisper 字幕 | 保留专用音频配置 |
 | AIMedia / 视频 | H3 / ComfyUI，8189 | 继续由“模型与视频”页管理 |
 
@@ -88,16 +88,15 @@ Skill Finder 的原生模型重试/降级和个人 Agent 的等待配置任务�
 
 ### MiMo V2.6 文本模型
 
-统一入口自动读取 `MIMO_API_KEY`、`MIMO_API_BASE` 和 `MIMO_CHAT_MODELS`：环境变量优先，
-没有设置时复用 `website/skill-finder/backend/.env`，不复制密钥。
+统一入口从私有 `model.properties` 的 `mimo.api-key`、`mimo.base-url`、`mimo.models` 读取，不从环境或 .env 获取模型密钥。
 默认官方 OpenAI 兼容地址 `https://api.xiaomimimo.com/v1`，使用官方支持的 `Authorization: Bearer` 鉴权。
 默认文本列表为 `mimo-v2.6-pro,mimo-v2.6-flash`，还会与实时 `/models` 结果取交集，认证失败时不能选择。
 目录中的 ASR/TTS 不进入文本列表；即将下线的 V2.5 与定制 Ultraspeed 也不自动加入。
-如已购买定制服务，可显式扩展 `MIMO_CHAT_MODELS`，最终仍需模型目录核验。
+如已购买定制服务，可显式扩展 `mimo.models`，最终仍需模型目录核验。
 
 模型 ID 为 `mimo:mimo-v2.6-pro` / `mimo:mimo-v2.6-flash`，直接复用现有主页和工作台选择器。
 接入不会修改已经保存的全局或局部选择；需要使用时在页面选择对应 MiMo 型号即可。
-现有 `MIMO_TTS_MODEL=mimo-v2.5-tts`、音色和配音流程保留。
+现有 `mimo.tts-model=mimo-v2.5-tts`、音色和配音流程保留。
 
 网关将现有微服务的 `max_tokens` 映射为 MiMo 官方 `max_completion_tokens`；已显式传入后者时优先保留。
 未指定预算时使用8192；默认 `thinking.type=disabled`，适配短输出选择器修复与 JSON 解析。
@@ -144,8 +143,8 @@ Skill Finder 的原生模型重试/降级和个人 Agent 的等待配置任务�
 错误返回 `success=false` 和脱敏 `message`：400参数、403来源、409不可选模型或原配置、
 502上游失败、503保存失败或已选模型不可用。
 
-图片原生成接口新增可选 JSON/表单 `model` 字段。省略使用 `OPENAI_IMAGE_MODEL`；
-`OPENAI_IMAGE_MODELS` 配置逗号白名单，自动包含默认模型。浏览器只在 `imagetemplate.model` 保存名称。
+图片原生成接口新增可选 JSON/表单 `model` 字段。省略使用 `image.image-model`；
+`image.image-models` 配置逗号白名单，自动包含默认模型。浏览器只在 `imagetemplate.model` 保存名称。
 
 ## 验证
 

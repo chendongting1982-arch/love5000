@@ -2,7 +2,7 @@
 project: love530
 type: overview
 module: all
-updated: 2026-09-10
+updated: 2026-12-13
 ---
 
 # love530
@@ -10,6 +10,8 @@ updated: 2026-09-10
 `love530` 是 Java 8 + Spring Boot 2.6.13 的 Maven 多模块项目。父工程 artifactId 为 `love530`，根目录 `pom.xml` 负责模块聚合、公共版本和依赖管理，业务代码放在各业务模块内，跨模块公共能力优先放入 [[Development Rules|common 模块约定]]。
 
 ## 模块
+
+以下为历史摘要。现有七个 Maven 模块以根 pom.xml 为准，另有 personal-agent、vault-core、health。当前端口、命令和独立微应用的完整清单见根 README.md。
 
 - `common`：公共能力模块，提供 OSS 自动配置、上传工具、删除工具、URL 生成、object key 解析，以及通用认证抽象与自动配置。
 - `lovestory`：恋爱相册 Web 应用，提供静态页面、照片上传、照片列表、删除接口、留言板和小游戏页面。

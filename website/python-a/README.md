@@ -66,7 +66,7 @@ services/                          账户、交易、存储、Obsidian、股票�
 services/stock_metadata_service.py 股票元数据缓存读取、字段归一化和离线降级
 services/knowledge_graph_service.py Obsidian 知识图谱双链、节点文件和风险模式生成
 tests/                             unittest 测试
-deepseek.local.json                本地 DeepSeek API key 配置，已被 .gitignore 忽略
+deepseek.local.json                历史私有文件，已停读，仍不提交
 obsidian-vault/A股AI/data/          自选股数据
 obsidian-vault/A股AI/data/stock-metadata/  股票行业/概念缓存
 obsidian-vault/A股AI/股票/          单股长期记忆
@@ -95,30 +95,7 @@ http://127.0.0.1:5174
 
 ## DeepSeek 配置
 
-后端优先读取环境变量：
-
-```text
-DEEPSEEK_API_KEY
-DEEPSEEK_API_BASE
-DEEPSEEK_MODEL
-```
-
-默认配置：
-
-```text
-DEEPSEEK_API_BASE=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-v4-pro
-```
-
-也可以使用本地私有配置文件 `deepseek.local.json`：
-
-```json
-{
-  "DEEPSEEK_API_KEY": "你的 key"
-}
-```
-
-`deepseek.local.json` 已加入 `.gitignore`，不要把 API key 提交到仓库。
+后端只读仓库根目录私有 `model.properties`。用 `service.python-a` 选择提供方与模型，截图解析使用 `vision.*`。格式参考 `model.properties.example`。旧凭据文件请继续保持私有。
 
 ## 行业和题材元数据
 
@@ -201,7 +178,7 @@ POST /api/trading/daily-review
 POST /api/trading/insights/update
 ```
 
-截图解析会将图片发送给外部 AI 视觉接口。原图不保存，解析草稿必须确认后才写入账本。未配置 `VISION_API_KEY` 时，截图解析接口会返回明确错误，仍可人工录入本金流水、账户快照和交易记录。
+截图解析会将图片发送给外部 AI 视觉接口。原图不保存，解析草稿必须确认后才写入账本。未配置 `vision.api-key` 时，截图解析接口会返回明确错误，仍可人工录入本金流水、账户快照和交易记录。
 
 ## 测试
 
@@ -284,7 +261,7 @@ data/stock-metadata/{股票代码}.json
 
 主页提供全局文本模型选择，python-a、scrapling-ui、skill-finder、personal-agent 提供“跟随主页 / 服务原配置 / 独立模型”，下一次请求生效。图片、视觉、语音和视频保留专用模型；quant-a 与 lovestory 当前没有文本模型调用。
 website 的 `/api/models` 提供目录核验、选择持久化和文本代理，状态文件为根 `.runtime/model-routing.json`，仅存模型 ID、不存密钥；Java 客户端在 common，Python 公共源码在 website/model-routing，部署副本 _model_routing.py 随各服务打包。原有认证保留。未选择时保留原逻辑，已选择但网关离线时报错。
-共享选择器源为 website/src/main/resources/static/model-picker/picker.js，修改后执行 `python scripts/sync-model-picker.py`，React/Vue 修改后重新构建 dist。图片工作台新增独立图片模型下拉与 `OPENAI_IMAGE_MODELS` 白名单，支持 JSON/multipart 的 `model` 字段。
+共享选择器源为 website/src/main/resources/static/model-picker/picker.js，修改后执行 `python scripts/sync-model-picker.py`，React/Vue 修改后重新构建 dist。图片工作台新增独立图片模型下拉与 `image.image-models` 白名单，支持 JSON/multipart 的 `model` 字段。
 完整盘点、API、边界与验证见 [统一模型入口](../../docs/model-routing.md)。跨模块验证 `mvn test`；公共 Python 客户端验证 `python -m unittest discover -s website/model-routing`。
 
 ## 文本模型调用收敛（2026-10-21）

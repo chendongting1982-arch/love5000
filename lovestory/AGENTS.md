@@ -10,7 +10,7 @@
 `lovestory` 是 `love530` Maven 聚合工程中的恋爱相册 Web 微服务，路径：
 
 ```text
-C:/Code/Java_Code/love5000/lovestory
+./lovestory
 ```
 
 核心功能：
@@ -52,7 +52,7 @@ C:/Code/Java_Code/love5000/lovestory
 默认从仓库根目录执行：
 
 ```bash
-cd C:/Code/Java_Code/love5000
+# 在当前仓库根目录执行
 ```
 
 安装依赖并编译当前服务：
@@ -100,7 +100,7 @@ mvn -pl lovestory dependency:tree
 从模块目录启动：
 
 ```bash
-cd C:/Code/Java_Code/love5000/lovestory
+cd lovestory
 mvn spring-boot:run -Dspring-boot.run.main-class=com.ycxandwuqian.love.LovestoryApplication
 ```
 

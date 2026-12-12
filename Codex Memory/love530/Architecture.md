@@ -2,12 +2,12 @@
 project: love530
 type: architecture
 module: all
-updated: 2026-05-10
+updated: 2026-12-13
 ---
 
 # Architecture
 
-父工程 `love530` 是 Maven 聚合工程，模块包括 `website`、`lovestory`、`common`、`imagetemplate`。根 `pom.xml` 管理 Java 8、Spring Boot 2.6.13、MyBatis Spring Boot 2.2.2、Spring Cloud Alibaba 2021.0.5.0 和 Aliyun Spring Boot 1.0.0 等公共版本。
+父工程 `love530` 是 Maven 聚合工程，模块包括 `website`、`lovestory`、`common`、`imagetemplate`、`personal-agent`、`vault-core`、`health`。根 `pom.xml` 管理 Java 8、Spring Boot 2.6.13、MyBatis Spring Boot 2.2.2、Spring Cloud Alibaba 2021.0.5.0 和 Aliyun Spring Boot 1.0.0 等公共版本。
 
 ## 模块边界
 

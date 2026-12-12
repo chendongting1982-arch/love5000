@@ -10,7 +10,7 @@
 `imagetemplate` 是 `love530` Maven 聚合工程中的图片提示词模板 Web 服务，项目路径：
 
 ```text
-C:/Code/Java_Code/love5000/imagetemplate
+./imagetemplate
 ```
 
 核心功能：
@@ -52,7 +52,7 @@ C:/Code/Java_Code/love5000/imagetemplate
 默认从仓库根目录执行：
 
 ```bash
-cd C:/Code/Java_Code/love5000
+# 在当前仓库根目录执行
 ```
 
 安装并编译当前模块及其依赖：
@@ -112,7 +112,7 @@ mvn -pl imagetemplate dependency:tree
 从模块目录启动：
 
 ```bash
-cd C:/Code/Java_Code/love5000/imagetemplate
+cd imagetemplate
 mvn spring-boot:run
 ```
 
@@ -508,5 +508,5 @@ mvn -pl imagetemplate test
 
 主页提供全局文本模型选择，python-a、scrapling-ui、skill-finder、personal-agent 提供“跟随主页 / 服务原配置 / 独立模型”，下一次请求生效。图片、视觉、语音和视频保留专用模型；quant-a 与 lovestory 当前没有文本模型调用。
 website 的 `/api/models` 提供目录核验、选择持久化和文本代理，状态文件为根 `.runtime/model-routing.json`，仅存模型 ID、不存密钥；Java 客户端在 common，Python 公共客户端在 website/model-routing，独立部署使用统一入口时需一并携带。原有认证保留。未选择时保留原逻辑，已选择但网关离线时报错。
-共享选择器源为 website/src/main/resources/static/model-picker/picker.js，修改后执行 `python scripts/sync-model-picker.py`，React/Vue 修改后重新构建 dist。图片工作台新增独立图片模型下拉与 `OPENAI_IMAGE_MODELS` 白名单，支持 JSON/multipart 的 `model` 字段。
+共享选择器源为 website/src/main/resources/static/model-picker/picker.js，修改后执行 `python scripts/sync-model-picker.py`，React/Vue 修改后重新构建 dist。图片工作台新增独立图片模型下拉与 `image.image-models` 白名单，支持 JSON/multipart 的 `model` 字段。
 完整盘点、API、边界与验证见 [统一模型入口](../docs/model-routing.md)。跨模块验证 `mvn test`；公共 Python 客户端验证 `python -m unittest discover -s website/model-routing`。

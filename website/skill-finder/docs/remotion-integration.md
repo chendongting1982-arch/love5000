@@ -42,16 +42,13 @@ MiMo 私有配置示例（真实密钥只写到被忽略的文件）：
 ```dotenv
 DAILY_VIDEO_RENDERER=remotion
 DAILY_TTS_PROVIDER=mimo
-MIMO_API_KEY=replace_with_your_private_key
-MIMO_API_BASE=https://api.xiaomimimo.com/v1
-MIMO_TTS_MODEL=mimo-v2.5-tts
-MIMO_TTS_VOICE=苏打
+# 模型配置从根目录 model.properties 读取，见下文。
 DAILY_WHISPER_MODEL=small
 DAILY_REQUIRE_DEMO_ASSETS=true
 REMOTION_CONCURRENCY=2
 ```
 
-`MIMO_TTS_STYLE` 可调整表演指令。默认快节奏中文科技工具推荐，突出用途与效果，保留气口。
+配音使用根 `model.properties` 的 `mimo.api-key`、`mimo.base-url`、`mimo.tts-model`、`mimo.tts-voice` 与 `mimo.tts-style`。默认快节奏中文科技工具推荐，突出用途与效果，保留气口。
 MiMo 官方协议是 `POST /chat/completions`，以 assistant 消息传合成文本，返回 Base64 WAV。
 它没有在当前文档承诺字词时间戳，因此本项目对真实音频转写，不能以字数均分时长替代。
 字幕采用原稿文字和 ASR 实测意群边界，不生成逐字高亮。发布前仍需试听核对；
