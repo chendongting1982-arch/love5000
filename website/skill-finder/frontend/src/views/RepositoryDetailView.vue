@@ -208,8 +208,9 @@ onUnmounted(() => controller?.abort())
   display: flex;
   flex-direction: column;
   gap: var(--spacing-4);
-  max-width: 880px;
+  width: min(880px, calc(100% - 32px));
   margin: 0 auto;
+  padding: 28px 0 64px;
 }
 
 .back-button {
@@ -436,5 +437,11 @@ onUnmounted(() => controller?.abort())
   margin: 0;
   word-break: break-word;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .detail-page {
+    padding: 16px 0 44px;
+  }
 }
 </style>

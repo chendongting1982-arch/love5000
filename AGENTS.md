@@ -9,7 +9,7 @@
 ## 配置与安全
 - 所有模型、地址和凭据只读仓库私有 model.properties。模板 model.properties.example。模型服务使用 common 的 ModelProperties 或 website/model-routing/model_properties.py。路由与部署约定见 docs/model-routing.md。非模型配置沿用原方式。
 - 不记录、回显或提交密钥、私人资料、真实数据库口令、构建产物和运行日志。不擅改 IDE、运行产物或用户未授权的文件。个人资料外发、删除、付款、部署与发布需要本次具体授权。保留 Vault 备份与历史数据保护。
-- 统一巡检由 website 聚合，默认启动一次后每 30 分钟巡检配置中的目标，以 application.yml 为准。单项健康要求 HTTP 2xx 与顶层布尔 success=true。独立服务还须稳定返回 service。聚合 success 表示已有汇总，healthy 表示全在线。
+- 统一巡检由 website 聚合，默认启动一次后每 30 分钟巡检 13 个目标，以 application.yml 为准。单项健康要求 HTTP 2xx 与顶层布尔 success=true。独立服务还须稳定返回 service。聚合 success 表示已有汇总，healthy 表示全在线。
 
 ## 任务入口与验收
 - 根目录和各模块的 AGENTS.md、README.md 仍按原契约同步。结构、职责、启动、端口、配置、API、数据目录、测试或部署入口变化时，同步更新根与受影响模块两份文档及对应参考章节。

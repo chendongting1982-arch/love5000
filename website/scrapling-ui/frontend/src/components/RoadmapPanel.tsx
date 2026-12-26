@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle, Circle, Flame, Play, CheckSquare, Square, RefreshCw } from 'lucide-react';
+import { CheckCircle, Circle, Play, CheckSquare, Square, RefreshCw } from 'lucide-react';
 
 interface SubTask {
   text: string;
@@ -85,11 +85,11 @@ export const RoadmapPanel: React.FC = () => {
     const newTasks = [...tasks];
     const t = newTasks[taskIndex];
     t.checked = !t.checked;
-    
+
     // Toggle all subtasks to match
     t.subtasks = t.subtasks.map(s => ({ ...s, checked: t.checked }));
     t.status = t.checked ? 'DONE' : 'TODO';
-    
+
     saveTasks(newTasks);
   };
 
@@ -119,7 +119,7 @@ export const RoadmapPanel: React.FC = () => {
         <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
           路线图跟踪与进度
         </span>
-        <button 
+        <button
           onClick={fetchTodo}
           style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
           title="重新加载路线图"
@@ -132,34 +132,33 @@ export const RoadmapPanel: React.FC = () => {
         {tasks.map((task, taskIdx) => {
           const isActive = task.status === 'ACTIVE';
           const isDone = task.status === 'DONE';
-          
+
           return (
-            <div 
+            <div
               key={taskIdx}
               style={{
-                background: isActive ? 'var(--bg-active)' : 'rgba(255, 255, 255, 0.01)',
-                border: isActive ? '1px solid var(--accent-primary)' : '1px solid var(--border-light)',
+                background: isActive ? 'var(--bg-active)' : 'rgba(148, 178, 214, 0.03)',
+                border: isActive ? '1px solid rgba(56, 189, 248, 0.5)' : '1px solid var(--border-light)',
                 borderRadius: 'var(--radius-lg)',
                 padding: '12px 14px',
-                transition: 'all 0.2s ease',
-                position: 'relative',
-                boxShadow: isActive ? '0 4px 12px var(--accent-primary-glow)' : 'none'
+                transition: 'background-color 0.2s ease, border-color 0.2s ease',
+                position: 'relative'
               }}
             >
               {/* Task Header */}
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                  <button 
+                  <button
                     onClick={() => toggleTaskChecked(taskIdx)}
-                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: isDone ? '#10b981' : 'var(--text-muted)', marginTop: '2px' }}
+                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: isDone ? 'var(--accent-success)' : 'var(--text-muted)', marginTop: '2px' }}
                   >
-                    {isDone ? <CheckCircle size={16} fill="rgba(16, 185, 129, 0.1)" /> : <Circle size={16} />}
+                    {isDone ? <CheckCircle size={16} fill="rgba(52, 211, 153, 0.12)" /> : <Circle size={16} />}
                   </button>
                   <div>
-                    <h4 style={{ 
-                      fontSize: '12.5px', 
-                      fontWeight: 600, 
-                      color: isActive ? '#fff' : 'var(--text-primary)',
+                    <h4 style={{
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
                       textDecoration: isDone ? 'line-through' : 'none',
                       lineHeight: '1.4'
                     }}>
@@ -171,40 +170,39 @@ export const RoadmapPanel: React.FC = () => {
                 {/* Badge Status & Active Button */}
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                   {isDone ? (
-                    <span style={{ 
-                      fontSize: '9px', 
-                      padding: '2px 6px', 
-                      borderRadius: '10px', 
-                      background: 'rgba(16, 185, 129, 0.15)', 
-                      color: '#10b981', 
-                      fontWeight: 700 
+                    <span style={{
+                      fontSize: '9px',
+                      padding: '2px 6px',
+                      borderRadius: '10px',
+                      background: 'rgba(52, 211, 153, 0.15)',
+                      color: 'var(--accent-success)',
+                      fontWeight: 700
                     }}>
                       已完成
                     </span>
                   ) : isActive ? (
-                    <span style={{ 
-                      fontSize: '9px', 
-                      padding: '2px 6px', 
-                      borderRadius: '10px', 
-                      background: 'var(--accent-primary-glow)', 
-                      color: 'var(--accent-primary)', 
+                    <span style={{
+                      fontSize: '9px',
+                      padding: '2px 6px',
+                      borderRadius: '10px',
+                      background: 'var(--accent-primary-glow)',
+                      color: 'var(--accent-primary)',
                       fontWeight: 700,
                       display: 'flex',
                       alignItems: 'center',
                       gap: '3px',
-                      boxShadow: '0 0 8px var(--accent-primary-glow)'
                     }}>
-                      <Flame size={9} fill="var(--accent-primary)" />
+                      <Circle size={8} fill="var(--accent-primary)" />
                       进行中
                     </span>
                   ) : (
                     <button
                       className="btn btn-secondary"
                       onClick={() => pickActive(taskIdx)}
-                      style={{ 
-                        height: '20px', 
-                        padding: '0 6px', 
-                        fontSize: '9px', 
+                      style={{
+                        height: '20px',
+                        padding: '0 6px',
+                        fontSize: '9px',
                         borderRadius: '4px',
                         background: 'transparent',
                         borderColor: 'var(--border-light)',
@@ -220,23 +218,23 @@ export const RoadmapPanel: React.FC = () => {
 
               {/* Subtasks List */}
               {task.subtasks && task.subtasks.length > 0 && (
-                <div style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  gap: '6px', 
-                  marginLeft: '24px', 
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  marginLeft: '24px',
                   marginTop: '10px',
                   borderLeft: '1px solid var(--border-light)',
                   paddingLeft: '10px'
                 }}>
                   {task.subtasks.map((sub, subIdx) => (
-                    <div 
-                      key={subIdx} 
+                    <div
+                      key={subIdx}
                       onClick={() => toggleSubtask(taskIdx, subIdx)}
-                      style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: '6px', 
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
                         cursor: 'pointer',
                         userSelect: 'none'
                       }}
@@ -246,8 +244,8 @@ export const RoadmapPanel: React.FC = () => {
                       ) : (
                         <Square size={13} color="var(--text-muted)" />
                       )}
-                      <span style={{ 
-                        fontSize: '11px', 
+                      <span style={{
+                        fontSize: '11px',
                         color: sub.checked ? 'var(--text-muted)' : 'var(--text-secondary)',
                         textDecoration: sub.checked ? 'line-through' : 'none'
                       }}>

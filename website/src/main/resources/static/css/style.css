@@ -269,7 +269,6 @@ body.video-ready .scene-video--loop {
 }
 
 .desktop-navigation.liquid-glass,
-.hero-badge.liquid-glass,
 .hero-secondary-action.liquid-glass {
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
@@ -457,30 +456,6 @@ body.video-ready .scene-video--loop {
     align-items: center;
 }
 
-.hero-badge {
-    min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    margin-bottom: clamp(15px, 2.6vh, 26px);
-    padding: 0 16px;
-    border-radius: 999px;
-    color: inherit;
-    font-family: var(--ui-font);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-    transition: color 700ms ease, background 700ms ease;
-}
-
-.badge-pulse {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12);
-}
-
 .hero-content h1 {
     max-width: 930px;
     font-size: clamp(48px, 6.35vw, 92px);
@@ -601,16 +576,8 @@ body.video-ready .scene-video--loop {
     opacity: 1;
 }
 
-.scene-deep-woods .hero-content {
+body.video-ready.scene-deep-woods .hero-content {
     color: var(--deep-woods);
-}
-
-.scene-deep-woods .hero-badge {
-    background: rgba(255, 255, 255, 0.08);
-}
-
-.scene-deep-woods .badge-pulse {
-    box-shadow: 0 0 0 4px rgba(24, 44, 65, 0.12);
 }
 
 .scene-deep-woods .hero-primary-action {
@@ -633,44 +600,39 @@ body.video-ready .scene-video--loop {
 }
 
 .service-dock-heading {
-    display: flex;
+    display: none;
     align-items: flex-end;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 20px;
-    padding: 14px 18px 9px;
+    padding: 10px 18px 6px;
 }
 
-.service-dock-heading > div {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-}
-
-.eyebrow,
 .dock-hint {
     color: rgba(255, 255, 255, 0.48);
     font-family: var(--ui-font);
     font-size: 9px;
     font-weight: 700;
-    letter-spacing: 0.15em;
-}
-
-.service-dock h2 {
-    font-size: 17px;
-    font-weight: 400;
-    letter-spacing: -0.01em;
-}
-
-.dock-hint {
-    display: block;
     letter-spacing: 0.02em;
+}
+
+.dock-feedback {
+    margin: 0;
+    padding: 8px 18px 4px;
+    color: #ffc478;
+    font-family: var(--ui-font);
+    font-size: 10.5px;
+    line-height: 1.5;
+}
+
+.dock-feedback.is-error {
+    color: #ff9a9f;
 }
 
 .service-grid {
     position: relative;
     z-index: 2;
     display: grid;
-    /* 8 个服务入口在桌面端始终一屏一行：列宽随容器自适应收缩，不产生横向滚动。
+    /* 9 个服务入口在桌面端始终一屏一行：列宽随容器自适应收缩，不产生横向滚动。
        窄屏（<=1180px）由媒体查询切换为定宽 + 横向滑动。 */
     grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 4px;
@@ -705,6 +667,29 @@ body.video-ready .scene-video--loop {
     font-family: var(--ui-font);
     background: rgba(var(--service-secondary-rgb), 0.075);
     transition: background 650ms ease, border-color 650ms ease, transform 180ms ease, box-shadow 240ms ease;
+}
+
+/* 08「模型与视频」用同一张暮色静帧做胶片缩略底图；左侧炭黑遮罩保证文字，右侧保留窗光。 */
+.service-card[data-card-art="models-video"]::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    z-index: 0;
+    border-radius: 15px;
+    pointer-events: none;
+    background-image:
+        linear-gradient(90deg, rgba(17, 16, 14, 0.94) 0%, rgba(17, 16, 14, 0.72) 42%, rgba(17, 16, 14, 0.2) 74%, rgba(230, 184, 129, 0.16) 100%),
+        url("../local-services/media/studio-dusk-card.webp");
+    background-size: cover;
+    background-position: center;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    opacity: 0.96;
+    transition: opacity 650ms ease;
+}
+
+.service-card[data-card-art="models-video"]:hover::before,
+.service-card[data-card-art="models-video"]:focus-visible::before {
+    opacity: 1;
 }
 
 .service-canvas {
@@ -809,6 +794,11 @@ body.service-fx-on .service-card:focus-visible {
 .service-card.is-offline .service-status {
     background: var(--offline);
     box-shadow: 0 0 0 3px rgba(255, 154, 159, 0.12), 0 0 15px rgba(255, 154, 159, 0.45);
+}
+
+.service-card.is-unknown .service-status {
+    background: rgba(255, 255, 255, 0.5);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
 }
 
 .service-card.is-starting .service-status {
@@ -944,7 +934,7 @@ body.service-fx-on .service-card:focus-visible {
     background: rgba(0, 0, 0, 0.66);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    transition: opacity 240ms ease, visibility 240ms;
+    transition: opacity 240ms ease;
 }
 
 .auth-pop-up.active {
@@ -978,26 +968,24 @@ body.service-fx-on .service-card:focus-visible {
     font-size: 24px;
 }
 
-.auth-kicker {
-    color: rgba(255, 255, 255, 0.5);
-    font-family: var(--ui-font);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-}
-
 .auth-pop-up-title {
     padding-right: 42px;
     font-size: 42px;
     line-height: 1;
 }
 
-.auth-pop-up-copy,
-.auth-message {
+.auth-message,
+.auth-open-link {
     color: rgba(255, 255, 255, 0.64);
     font-family: var(--ui-font);
     font-size: 13px;
     line-height: 1.6;
+}
+
+.auth-open-link {
+    color: #ffffff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .auth-pop-up-main label {
@@ -1046,8 +1034,8 @@ body.service-fx-on .service-card:focus-visible {
         grid-template-columns: repeat(9, minmax(154px, 154px));
     }
 
-    .dock-hint {
-        display: inline;
+    .service-dock-heading {
+        display: flex;
     }
 }
 
@@ -1073,13 +1061,6 @@ body.service-fx-on .service-card:focus-visible {
     .hero-content {
         align-items: center;
         padding: 14px 4px;
-    }
-
-    .hero-badge {
-        min-height: 32px;
-        margin-bottom: 14px;
-        padding: 0 12px;
-        font-size: 10px;
     }
 
     .hero-content h1 {
@@ -1131,23 +1112,15 @@ body.service-fx-on .service-card:focus-visible {
     }
 
     .service-dock-heading {
-        padding: 10px 12px 6px;
-    }
-
-    .service-dock-heading > div {
-        gap: 8px;
+        padding: 8px 12px 4px;
     }
 
     .service-dock h2 {
         font-size: 15px;
     }
 
-    .eyebrow {
-        display: none;
-    }
-
     .dock-hint {
-        max-width: 90px;
+        max-width: none;
         text-align: right;
         line-height: 1.3;
     }
@@ -1177,10 +1150,6 @@ body.service-fx-on .service-card:focus-visible {
     .hero-content {
         padding-top: 10px;
         padding-bottom: 10px;
-    }
-
-    .hero-badge {
-        margin-bottom: 11px;
     }
 
     .hero-content h1 {
@@ -1222,7 +1191,7 @@ body.service-fx-on .service-card:focus-visible {
     }
 
     .service-dock-heading {
-        display: none;
+        padding-top: 7px;
     }
 
     .service-grid {
@@ -1251,7 +1220,6 @@ body.service-fx-on .service-card:focus-visible {
     .scene-video,
     .scene-video--loop,
     .hero-content,
-    .hero-badge,
     .hero-primary-action,
     .hero-primary-action svg,
     .scene-button,

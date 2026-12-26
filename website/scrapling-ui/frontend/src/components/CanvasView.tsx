@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { MousePointerClick, Type, Sparkles, AlertCircle, ArrowLeft, ArrowRight, RotateCw, ChevronUp, ChevronDown, Globe } from 'lucide-react';
+import { MousePointerClick, Type, Monitor, Download, ListPlus, ArrowLeft, ArrowRight, RotateCw, ChevronUp, ChevronDown, Globe } from 'lucide-react';
 import type { DOMNode } from '../types';
 
 interface CanvasViewProps {
@@ -236,73 +236,78 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 
   return (
     <div className="canvas-container" onMouseLeave={handleMouseLeave}>
-      <div className="canvas-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span style={{ fontSize: '13px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Sparkles size={14} color="var(--accent-secondary)" />
+      <div className="canvas-toolbar">
+        <div className="canvas-toolbar-group">
+          <span className="canvas-toolbar-label">
+            <Monitor size={14} aria-hidden="true" />
             交互式无头画布（可滚动页面）
           </span>
 
           {screenshot && (
-            <div style={{ display: 'flex', gap: '4px', borderLeft: '1px solid var(--border-light)', paddingLeft: '12px' }}>
+            <div className="canvas-nav">
               <button
-                className="btn btn-secondary"
+                type="button"
+                className="icon-btn icon-btn--sm"
                 disabled={isLoading}
                 onClick={() => onExecuteAction('back', '')}
-                style={{ width: '24px', height: '24px', padding: 0, borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 title="后退"
+                aria-label="后退"
               >
-                <ArrowLeft size={12} />
+                <ArrowLeft size={13} />
               </button>
               <button
-                className="btn btn-secondary"
+                type="button"
+                className="icon-btn icon-btn--sm"
                 disabled={isLoading}
                 onClick={() => onExecuteAction('forward', '')}
-                style={{ width: '24px', height: '24px', padding: 0, borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 title="前进"
+                aria-label="前进"
               >
-                <ArrowRight size={12} />
+                <ArrowRight size={13} />
               </button>
               <button
-                className="btn btn-secondary"
+                type="button"
+                className="icon-btn icon-btn--sm"
                 disabled={isLoading}
                 onClick={() => onExecuteAction('reload', '')}
-                style={{ width: '24px', height: '24px', padding: 0, borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 title="重新加载"
+                aria-label="重新加载"
               >
-                <RotateCw size={12} />
+                <RotateCw size={13} />
               </button>
               <button
-                className="btn btn-secondary"
+                type="button"
+                className="icon-btn icon-btn--sm"
                 disabled={isLoading}
                 onClick={() => onExecuteAction('scroll', '', '-400')}
-                style={{ width: '24px', height: '24px', padding: 0, borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 title="向上滚动"
+                aria-label="向上滚动"
               >
-                <ChevronUp size={12} />
+                <ChevronUp size={13} />
               </button>
               <button
-                className="btn btn-secondary"
+                type="button"
+                className="icon-btn icon-btn--sm"
                 disabled={isLoading}
                 onClick={() => onExecuteAction('scroll', '', '400')}
-                style={{ width: '24px', height: '24px', padding: 0, borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 title="向下滚动"
+                aria-label="向下滚动"
               >
-                <ChevronDown size={12} />
+                <ChevronDown size={13} />
               </button>
             </div>
           )}
         </div>
-        
+
         {isLoading && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div className="loader" style={{ width: '12px', height: '12px', borderWidth: '2px' }}></div>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>正在执行浏览器操作...</span>
+          <div className="canvas-status" role="status">
+            <span className="spinner" aria-hidden="true" />
+            <span>正在执行浏览器操作...</span>
           </div>
         )}
       </div>
 
-      <div className="canvas-viewport-wrapper">
+      <div className={`canvas-viewport-wrapper ${screenshot ? 'has-shot' : 'is-empty'}`}>
         {screenshot ? (
           <div 
             className="canvas-frame-outer"
@@ -360,8 +365,8 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                   key={`custom-match-${idx}`}
                   style={{
                     position: 'absolute',
-                    border: '2px dashed var(--accent-secondary)',
-                    backgroundColor: 'rgba(236, 72, 153, 0.15)',
+                    border: '2px dashed var(--accent-primary)',
+                    backgroundColor: 'var(--accent-primary-glow)',
                     pointerEvents: 'none',
                     left: `${match.rect.x * scX}px`,
                     top: `${match.rect.y * scY}px`,
@@ -374,8 +379,8 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                     position: 'absolute',
                     bottom: '100%',
                     left: 0,
-                    backgroundColor: 'var(--accent-secondary)',
-                    color: '#fff',
+                    backgroundColor: 'var(--accent-primary)',
+                    color: 'var(--accent-ink)',
                     fontSize: '9px',
                     padding: '1px 4px',
                     borderRadius: '2px',
@@ -391,58 +396,51 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 
             {/* Action Popup Context Menu */}
             {actionMenu?.visible && (
-              <div 
+              <div
+                className="canvas-action-menu"
                 style={{
-                  position: 'absolute',
                   left: `${Math.min(actionMenu.x, (imgRef.current?.clientWidth || 0) - 260)}px`,
                   top: `${actionMenu.y}px`,
-                  backgroundColor: 'var(--bg-panel)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '12px',
-                  width: '260px',
-                  boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
-                  zIndex: 100,
                 }}
                 onClick={(e) => e.stopPropagation()} // Stop menu click closing it
               >
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div className="canvas-menu-selector" title={actionMenu.node.selector}>
                   {actionMenu.node.selector}
                 </div>
 
                 {!showInputForm && !showExtractForm && !showExtractListForm && !showPaginationForm ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <button 
-                      className="btn btn-secondary" 
-                      style={{ height: '32px', justifyContent: 'flex-start', fontSize: '12px' }}
+                  <div className="canvas-menu-list">
+                    <button
+                      type="button"
+                      className="btn btn-secondary canvas-menu-btn"
                       onClick={executeClick}
                     >
-                      <MousePointerClick size={14} color="var(--accent-secondary)" />
+                      <MousePointerClick size={14} color="var(--accent-primary)" aria-hidden="true" />
                       点击元素
                     </button>
-                    <button 
-                      className="btn btn-secondary" 
-                      style={{ height: '32px', justifyContent: 'flex-start', fontSize: '12px' }}
+                    <button
+                      type="button"
+                      className="btn btn-secondary canvas-menu-btn"
                       onClick={() => setShowInputForm(true)}
                     >
-                      <Type size={14} color="var(--accent-primary)" />
+                      <Type size={14} color="var(--accent-primary)" aria-hidden="true" />
                       输入 / 填充文本
                     </button>
-                    <button 
-                      className="btn btn-secondary" 
-                      style={{ height: '32px', justifyContent: 'flex-start', fontSize: '12px', borderColor: 'var(--accent-warn)' }}
+                    <button
+                      type="button"
+                      className="btn btn-secondary canvas-menu-btn"
                       onClick={() => {
                         setShowExtractForm(true);
                         setExtractName(actionMenu.node.tag + '_' + Math.floor(Math.random() * 100));
                         setExtractAttr(actionMenu.node.tag === 'a' ? 'href' : 'text');
                       }}
                     >
-                      <Sparkles size={14} color="var(--accent-warn)" />
+                      <Download size={14} color="var(--accent-warn)" aria-hidden="true" />
                       可视化提取
                     </button>
-                    <button 
-                      className="btn btn-secondary" 
-                      style={{ height: '32px', justifyContent: 'flex-start', fontSize: '12px', borderColor: 'var(--accent-secondary)' }}
+                    <button
+                      type="button"
+                      className="btn btn-secondary canvas-menu-btn"
                       onClick={() => {
                         setShowExtractListForm(true);
                         setListSelector(generalizeSelector(actionMenu.node.selector));
@@ -450,19 +448,19 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         setExtractAttr(actionMenu.node.tag === 'a' ? 'href' : 'text');
                       }}
                     >
-                      <Sparkles size={14} color="var(--accent-secondary)" />
+                      <ListPlus size={14} color="var(--accent-primary)" aria-hidden="true" />
                       提取列表列
                     </button>
-                    <button 
-                      className="btn btn-secondary" 
-                      style={{ height: '32px', justifyContent: 'flex-start', fontSize: '12px', borderColor: 'var(--accent-primary)' }}
+                    <button
+                      type="button"
+                      className="btn btn-secondary canvas-menu-btn"
                       onClick={() => {
                         setShowPaginationForm(true);
                         setPaginationSelector(actionMenu.node.selector);
                         setMaxPages(5);
                       }}
                     >
-                      <Globe size={14} color="var(--accent-primary)" />
+                      <Globe size={14} color="var(--accent-primary)" aria-hidden="true" />
                       定义分页链接
                     </button>
                   </div>
@@ -479,7 +477,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         border: '1px solid var(--border-light)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '6px 8px',
-                        color: '#fff',
+                        color: 'var(--text-primary)',
                         fontSize: '12px'
                       }}
                       autoFocus
@@ -502,7 +500,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         border: '1px solid var(--border-light)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '6px 8px',
-                        color: '#fff',
+                        color: 'var(--text-primary)',
                         fontSize: '12px'
                       }}
                       autoFocus
@@ -516,9 +514,8 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         border: '1px solid var(--border-light)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '6px 8px',
-                        color: '#fff',
+                        color: 'var(--text-primary)',
                         fontSize: '12px',
-                        outline: 'none'
                       }}
                     >
                       <option value="text">内部文本 (::text)</option>
@@ -546,7 +543,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         border: '1px solid var(--border-light)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '6px 8px',
-                        color: '#fff',
+                        color: 'var(--text-primary)',
                         fontSize: '12px'
                       }}
                       autoFocus
@@ -562,7 +559,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         border: '1px solid var(--border-light)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '6px 8px',
-                        color: '#fff',
+                        color: 'var(--text-primary)',
                         fontSize: '11px',
                         fontFamily: 'var(--font-mono)'
                       }}
@@ -576,9 +573,8 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         border: '1px solid var(--border-light)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '6px 8px',
-                        color: '#fff',
+                        color: 'var(--text-primary)',
                         fontSize: '12px',
-                        outline: 'none'
                       }}
                     >
                       <option value="text">内部文本 (::text)</option>
@@ -606,7 +602,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         border: '1px solid var(--border-light)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '6px 8px',
-                        color: '#fff',
+                        color: 'var(--text-primary)',
                         fontSize: '11px',
                         fontFamily: 'var(--font-mono)'
                       }}
@@ -624,7 +620,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
                         border: '1px solid var(--border-light)',
                         borderRadius: 'var(--radius-sm)',
                         padding: '6px 8px',
-                        color: '#fff',
+                        color: 'var(--text-primary)',
                         fontSize: '12px'
                       }}
                     />
@@ -638,11 +634,43 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
             )}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', color: 'var(--text-secondary)', padding: '40px' }}>
-            <AlertCircle size={48} color="var(--text-muted)" />
-            <div style={{ textAlign: 'center' }}>
-              <h3 style={{ color: 'var(--text-primary)', marginBottom: '4px' }}>暂无活动浏览器会话</h3>
-              <p style={{ fontSize: '14px', maxWidth: '360px' }}>在顶部输入 URL 并点击“启动”，即可开始检查端点、网络流量和元素。</p>
+          <div className="canvas-empty">
+            <div className="canvas-empty-art" aria-hidden="true">
+              <svg viewBox="0 0 280 168" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect className="empty-art-window" x="36" y="18" width="208" height="132" rx="10" />
+                <path className="empty-art-stroke" d="M36 44h208" />
+                <circle className="empty-art-soft" cx="50" cy="31" r="2.6" />
+                <circle className="empty-art-soft" cx="59" cy="31" r="2.6" />
+                <circle className="empty-art-soft" cx="68" cy="31" r="2.6" />
+                <rect className="empty-art-stroke" x="84" y="25" width="132" height="12" rx="6" opacity="0.7" />
+                <path className="empty-art-stroke" d="M93 31h48" opacity="0.6" />
+
+                <rect className="empty-art-stroke" x="52" y="58" width="74" height="44" rx="5" opacity="0.85" />
+                <path className="empty-art-stroke" d="M62 70h42M62 80h30M62 90h36" opacity="0.55" />
+                <path className="empty-art-stroke" d="M140 62h84M140 74h62M140 86h76M140 98h50" opacity="0.55" />
+                <path className="empty-art-stroke" d="M52 118h172M52 130h118" opacity="0.35" />
+
+                <rect className="empty-art-dash" x="48" y="54" width="82" height="52" rx="6" />
+                <rect className="empty-art-fill" x="45.5" y="51.5" width="5" height="5" rx="1" />
+                <rect className="empty-art-fill" x="127.5" y="51.5" width="5" height="5" rx="1" />
+                <rect className="empty-art-fill" x="45.5" y="103.5" width="5" height="5" rx="1" />
+                <rect className="empty-art-fill" x="127.5" y="103.5" width="5" height="5" rx="1" />
+
+                <path className="empty-art-pointer" d="M119 99v27l6.3-5.8 4.8 10.6 5.2-2.4-4.8-10.4 8.2-.6L119 99z" />
+
+                <path className="empty-art-stroke" d="M24 22h8M28 18v8" opacity="0.6" />
+                <path className="empty-art-stroke" d="M250 134v8M246 138h8" opacity="0.6" />
+              </svg>
+            </div>
+            <div className="canvas-empty-copy">
+              <p className="canvas-empty-kicker">无活动会话</p>
+              <h3>从目标页面开始录制</h3>
+              <p>在顶部输入 URL 并点击“启动”，截图会显示在这里。</p>
+              <ol className="canvas-empty-guide">
+                <li><span className="guide-num">1</span>启动后点击截图中的元素</li>
+                <li><span className="guide-num">2</span>在“检查”面板查看 DOM 与选择器</li>
+                <li><span className="guide-num">3</span>在“代码”面板生成并运行脚本</li>
+              </ol>
             </div>
           </div>
         )}

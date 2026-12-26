@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>直接读取 classpath 下的 {@code static/index.html}、{@code static/css/style.css}、
  * {@code static/js/script.js} 与 {@code application.yml}，断言四段场景视频、液态玻璃 Dock、
- * 01 的 9 个入口、03 Deep Woods 只保留个人资料库、02/04 空目录隐藏、顶栏只剩账户操作，
+ * 01 的 9 个入口、03 Deep Woods 只保留个人资料库与健康管理、02/04 空目录隐藏、顶栏只剩账户操作，
  * 以及每张卡片挂的 {@code data-health-url} / {@code data-start-url}。这些字符串是前后端约定，
  * 页面改动漏掉入口时这里先失败，不必等人工点页面。</p>
  *
@@ -66,8 +66,8 @@ class HomepageStaticAssetsTest {
      * 新增此类入口时要同步 +1，否则下面的断言会失败。
      */
     private static final int LOCAL_ONLY_ENTRIES = 2;
-    /** 首页合并为一个「模型与视频」入口的本机服务数量（Strata、AIMedia、H3）；各自健康探测仍保留。 */
-    private static final int GROUPED_LOCAL_SERVICES = 3;
+    /** 首页合并为一个「模型与视频」入口的本机服务数量（Strata、AIMedia、H3、本地模型控制台）；各自健康探测仍保留。 */
+    private static final int GROUPED_LOCAL_SERVICES = 4;
 
     @Test
     void homepageDockShowsEveryServiceFromTheHealthList() throws IOException {
@@ -94,6 +94,7 @@ class HomepageStaticAssetsTest {
 
         assertEquals(9, countCards(goldenHour));
         assertFalse(goldenHour.contains("personal-agent"));
+        assertFalse(goldenHour.contains("local-model-panel"));
         assertTrue(goldenHour.contains("data-health-service=\"lottery\""));
         assertTrue(goldenHour.contains("LOTTERY DESK · 5179"));
         assertEquals(2, countCards(deepWoods));
@@ -108,6 +109,30 @@ class HomepageStaticAssetsTest {
         assertFalse(deepWoods.contains("5179"));
     }
 
+    /**
+     * 本地模型控制台不再占首页 Dock 卡片，也不再是「模型与视频」页里的二级链接。
+     *
+     * <p>「模型与视频」页直接渲染面板管理的 Qwen4、ComfyUI、AIMedia Studio、IndexTTS
+     * 与 MuseTalk 卡片，通过同源代理读取状态、启停服务和日志；Qwen3.8 已退役，
+     * 不应再出现在该页。</p>
+     */
+    @Test
+    void localServicesPageRendersTheModelPanelInsteadOfASecondaryLink() throws IOException {
+        String homepage = readResource("/static/index.html");
+        String localServices = readResource("/static/local-services/index.html");
+        String localServicesScript = readResource("/static/local-services/app.js");
+
+        assertFalse(homepage.contains("data-health-service=\"local-model-panel\""));
+        assertTrue(localServices.contains("data-service-grid"));
+        assertTrue(localServices.contains("Qwen4"));
+        assertFalse(localServices.contains("Qwen3.8"));
+        assertFalse(localServices.contains("data-model-panel"));
+        assertTrue(localServicesScript.contains("/api/services/local-model-panel"));
+        assertTrue(localServicesScript.contains("/state"));
+        assertTrue(localServicesScript.contains("/services/"));
+        assertTrue(localServicesScript.contains("/log?service="));
+    }
+
     @Test
     void homepageStylesAndScriptsExposeTheRequiredInteractions() throws IOException {
         String css = readResource("/static/css/style.css");
@@ -118,6 +143,8 @@ class HomepageStaticAssetsTest {
         assertTrue(css.contains(".scene-deep-woods"));
         assertTrue(css.contains(".scene-video--loop"));
         assertTrue(css.contains("@media (prefers-reduced-motion: reduce)"));
+        // Dock 必须保持单行 9 列，新增入口时同步 media query，避免桌面端换行或横向滚动。
+        assertTrue(css.contains("repeat(9, minmax(0, 1fr))"));
 
         assertTrue(javascript.contains("function setupVideoSwitcher()"));
         assertFalse(javascript.contains("function setupMobileMenu()"));

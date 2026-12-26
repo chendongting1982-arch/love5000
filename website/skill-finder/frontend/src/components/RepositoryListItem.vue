@@ -4,7 +4,6 @@ import { computed } from 'vue'
 
 import SparklineChart from '@/components/SparklineChart.vue'
 import type { RepositoryListItem as Repo } from '@/types/api'
-import { handleCoverError, repoFallbackCoverUrl, repoOgCoverUrl } from '@/utils/covers'
 
 const props = defineProps<{
   repo: Repo
@@ -24,13 +23,6 @@ const LANGUAGE_COLORS: Record<string, string> = {
   JavaScript: 'var(--lang-javascript)',
   Go: 'var(--lang-go)',
   Rust: 'var(--lang-rust)',
-}
-
-const coverUrl = computed(() => repoOgCoverUrl(props.repo.owner, props.repo.name))
-const coverFallback = computed(() => repoFallbackCoverUrl(props.repo.owner, props.repo.name))
-
-function onCoverError(event: Event) {
-  handleCoverError(event, coverFallback.value)
 }
 
 const rankLabel = computed(() =>
@@ -66,18 +58,19 @@ function categoryColor(category: string): string {
 
 <template>
   <article class="repo-card" data-testid="repo-item">
-    <div class="repo-media">
-      <img
-        class="repo-media-img"
-        :src="coverUrl"
-        alt=""
-        loading="lazy"
-        decoding="async"
-        @error="onCoverError"
-      />
-      <div class="repo-media-shade" aria-hidden="true"></div>
-      <div class="repo-media-top">
-        <span v-if="rankLabel" class="repo-rank">{{ rankLabel }}</span>
+    <div class="repo-rank" :class="{ 'is-top': (rank ?? 99) <= 3 }">
+      {{ rankLabel }}
+    </div>
+
+    <div class="repo-main">
+      <div class="repo-title-row">
+        <RouterLink
+          :to="`/repositories/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`"
+          class="repo-name"
+          :data-testid="`repo-link-${repo.name}`"
+        >
+          {{ repo.owner }}/{{ repo.name }}
+        </RouterLink>
         <span
           v-for="cat in repo.categories"
           :key="cat"
@@ -87,19 +80,9 @@ function categoryColor(category: string): string {
           {{ cat }}
         </span>
       </div>
-    </div>
 
-    <div class="repo-body">
-      <div class="repo-title-row">
-        <RouterLink
-          :to="`/repositories/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`"
-          class="repo-name"
-          :data-testid="`repo-link-${repo.name}`"
-        >
-          {{ repo.owner }}/{{ repo.name }}
-        </RouterLink>
-      </div>
-      <p class="repo-description">{{ repo.description }}</p>
+      <p class="repo-description">{{ repo.description || '暂无项目简介' }}</p>
+
       <div class="repo-meta">
         <span
           v-for="topic in repo.topics.slice(0, 4)"
@@ -107,28 +90,30 @@ function categoryColor(category: string): string {
           class="repo-topic"
           data-testid="topic"
         >
-          {{ topic }}
+          #{{ topic }}
         </span>
         <span class="repo-language" data-testid="language">
           <span class="language-dot" :style="{ backgroundColor: languageColor(repo.language) }"></span>
-          {{ repo.language }}
+          {{ repo.language ?? '未知语言' }}
         </span>
         <span class="repo-stars">{{ formatStars(repo.stars_count) }} stars</span>
       </div>
     </div>
 
     <div class="repo-growth">
-      <div class="growth-metric">
-        <span class="growth-label">今日</span>
-        <span class="growth-value" :class="growthClass(repo.daily_stars)">{{ formatGrowth(repo.daily_stars) }}</span>
-      </div>
-      <div class="growth-metric">
-        <span class="growth-label">7 日</span>
-        <span class="growth-value" :class="growthClass(repo.weekly_stars)">{{ formatGrowth(repo.weekly_stars) }}</span>
-      </div>
-      <div class="growth-metric">
-        <span class="growth-label">30 日</span>
-        <span class="growth-value" :class="growthClass(repo.monthly_stars)">{{ formatGrowth(repo.monthly_stars) }}</span>
+      <div class="growth-metrics">
+        <div class="growth-metric">
+          <span class="growth-label">今日</span>
+          <span class="growth-value" :class="growthClass(repo.daily_stars)">{{ formatGrowth(repo.daily_stars) }}</span>
+        </div>
+        <div class="growth-metric">
+          <span class="growth-label">7 日</span>
+          <span class="growth-value" :class="growthClass(repo.weekly_stars)">{{ formatGrowth(repo.weekly_stars) }}</span>
+        </div>
+        <div class="growth-metric">
+          <span class="growth-label">30 日</span>
+          <span class="growth-value" :class="growthClass(repo.monthly_stars)">{{ formatGrowth(repo.monthly_stars) }}</span>
+        </div>
       </div>
       <SparklineChart :points="repo.trend" />
       <a
@@ -148,155 +133,115 @@ function categoryColor(category: string): string {
 <style scoped>
 .repo-card {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-canvas);
-  overflow: hidden;
-  transition: border-color 400ms ease, transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 500ms ease;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 18px;
+  padding: 20px 6px 20px 2px;
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color 160ms ease;
+}
+
+.repo-card::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background-color 160ms ease;
 }
 
 .repo-card:hover {
-  border-color: var(--color-border-strong);
-  transform: translateY(-5px);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35);
+  background: var(--surface-glass);
 }
 
-.repo-media {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: linear-gradient(150deg, var(--surface-glass-strong), var(--color-canvas-subtle));
-}
-
-.repo-media-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: grayscale(0.3) contrast(1.05) brightness(0.88) saturate(0.95);
-  transform: scale(1.01);
-  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1), filter 700ms ease;
-}
-
-.repo-card:hover .repo-media-img {
-  transform: scale(1.06);
-  filter: grayscale(0.05) contrast(1.04) brightness(0.96) saturate(1.05);
-}
-
-[data-theme='dark'] .repo-media-img {
-  filter: grayscale(0.32) contrast(1.02) brightness(0.72) saturate(0.9);
-}
-
-[data-theme='dark'] .repo-card:hover .repo-media-img {
-  filter: grayscale(0.08) contrast(1.02) brightness(0.86) saturate(1);
-}
-
-[data-theme='dark'] .repo-media-shade {
-  background: linear-gradient(180deg, rgba(5, 8, 11, 0.5) 0%, rgba(5, 8, 11, 0.12) 42%, rgba(5, 8, 11, 0.7) 100%);
-}
-
-.repo-media-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(5, 8, 11, 0.42) 0%, transparent 42%, rgba(5, 8, 11, 0.62) 100%);
-}
-
-[data-theme='light'] .repo-media-shade {
-  background: linear-gradient(180deg, rgba(20, 22, 18, 0.3) 0%, transparent 46%, rgba(20, 22, 18, 0.42) 100%);
-}
-
-.repo-media-top {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+.repo-card:hover::before {
+  background: var(--color-accent);
 }
 
 .repo-rank {
+  padding-top: 2px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.85);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  line-height: 1.3;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.repo-category {
-  padding: 3px 10px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  background: rgba(7, 9, 12, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+.repo-rank.is-top {
+  color: var(--color-accent);
 }
 
-.repo-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 18px 18px 12px;
+.repo-main {
+  min-width: 0;
 }
 
 .repo-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
 }
 
 .repo-name {
+  min-width: 0;
   font-size: 16px;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--color-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 200ms ease;
+  overflow-wrap: anywhere;
+  transition: color 160ms ease;
 }
 
 .repo-name:hover {
   color: var(--color-accent);
 }
 
+.repo-category {
+  flex: 0 0 auto;
+  padding: 1px 0 1px 8px;
+  border-left: 2px solid currentColor;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+}
+
 .repo-description {
-  min-height: 40px;
   display: -webkit-box;
+  margin-top: 5px;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--color-text-secondary);
   font-size: 13px;
-  line-height: 1.55;
-  word-break: break-word;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .repo-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 12px;
+  margin-top: 9px;
 }
 
 .repo-topic {
-  padding: 2px 9px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  color: var(--color-text-secondary);
-  font-size: 10px;
-  font-weight: 600;
-  transition: border-color 200ms ease, color 200ms ease;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-.repo-card:hover .repo-topic {
-  border-color: var(--color-border-strong);
+.repo-topic:hover {
+  color: var(--color-text-secondary);
 }
 
 .repo-language {
@@ -308,42 +253,50 @@ function categoryColor(category: string): string {
 }
 
 .language-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .repo-stars {
   color: var(--color-text-muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .repo-growth {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-top: auto;
-  padding: 12px 18px 16px;
-  border-top: 1px solid var(--color-border);
+  padding-top: 2px;
+}
+
+.growth-metrics {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .growth-metric {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 46px;
+  min-width: 50px;
 }
 
 .growth-label {
   color: var(--color-text-muted);
   font-size: 10px;
-  letter-spacing: 0.04em;
+  line-height: 1.4;
 }
 
 .growth-value {
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
+  line-height: 1.3;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .growth-value.is-up {
@@ -358,29 +311,73 @@ function categoryColor(category: string): string {
   color: var(--color-text-muted);
 }
 
+.repo-growth :deep(.sparkline) {
+  flex: 0 0 auto;
+}
+
 .repo-external {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin-left: auto;
+  width: 38px;
+  height: 38px;
   border: 1px solid var(--color-border);
-  border-radius: 50%;
+  border-radius: 8px;
   color: var(--color-text-secondary);
-  transition: border-color 200ms ease, color 200ms ease, transform 200ms ease;
+  transition: border-color 160ms ease, color 160ms ease;
 }
 
 .repo-external:hover {
   border-color: var(--color-accent);
   color: var(--color-accent);
-  transform: translateY(-2px);
+}
+
+@media (max-width: 1040px) {
+  .repo-card {
+    grid-template-columns: 44px minmax(0, 1fr);
+    row-gap: 12px;
+  }
+
+  .repo-growth {
+    grid-column: 2;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+  }
+
+  .repo-external {
+    margin-left: auto;
+  }
 }
 
 @media (max-width: 640px) {
+  .repo-card {
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 16px 2px 16px 0;
+  }
+
+  .repo-rank {
+    font-size: 15px;
+  }
+
+  .repo-name {
+    font-size: 15px;
+  }
+
+  .growth-metrics {
+    gap: 14px;
+  }
+
+  .growth-metric {
+    min-width: 44px;
+  }
+
   .repo-growth {
-    flex-wrap: wrap;
-    gap: 12px;
+    gap: 10px 12px;
+  }
+
+  .repo-growth :deep(.sparkline) {
+    width: 84px;
   }
 }
 </style>

@@ -1,8 +1,10 @@
-# Pulse 动态背景
+# 暮色静帧
 
-素材来自 [MotionSite 背景库](https://www.motionsite.ai/backgrounds) 的 **Pulse**，通过页面公开的 Download 按钮获取。原始下载地址为 `https://strvid.nyc3.cdn.digitaloceanspaces.com/motionitems/backgrounds/clean_Plasma_ring_animation.mp4`。保留来源记录，不将素材标为本项目原创。
+页面背景图由 ImageGen 生成，原始 PNG 为 1774×887，保留在生成目录中；仓库内只保存压缩后的 WebP。
 
-- `pulse-ring.mp4`：网页用 H.264 版本，1280×720、24fps、10秒循环，已移除音轨并启用 faststart；约2MB。
-- `pulse-ring.jpg`：由视频第0.25秒提取的静态海报；约59KB。
+- `studio-dusk.webp`：首页「模型与视频」内页横幅，1600×800（2:1），WebP quality 82，约 45 KB。画面为右侧电影摄像机、琥珀色窗光与山湖，左侧深色负空间用于承载标题。
+- `studio-dusk-card.webp`：首页 01 Golden Hour 第 08 张服务卡片的缩略底图，从原始像素 `crop((825, 270, 1745, 750))` 后 `ImageOps.fit` 到 360×164，WebP quality 82，约 4 KB。
 
-视频由 `motion.js` 在允许动态效果时加载，静音循环播放。顶部按钮可以暂停与恢复，标签页隐藏或背景区域滚出视口时自动暂停；启用 `prefers-reduced-motion` 时只显示海报，不下载视频。播放失败保留海报及 CSS 降级背景。
+两张图使用同页相对路径，不新增构建步骤。图片加载失败时由 CSS 炭黑/琥珀渐变兜底，页面文案与操作保持可读、可用。
+
+历史素材 `pulse-ring.mp4`、`pulse-ring.jpg` 与 `motion.js` 已随冰蓝动效方案退役并删除，不再被页面引用。

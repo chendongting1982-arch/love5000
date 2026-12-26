@@ -1,6 +1,6 @@
 .console-page {
   max-width: 1540px;
-  padding: 124px 4vw 80px;
+  padding: 32px 4vw 80px;
   margin: auto;
 }
 .console-heading,
@@ -829,7 +829,7 @@ code {
 }
 @media (max-width: 860px) {
   .console-page {
-    padding-top: 214px;
+    padding-top: 18px;
   }
   .console-heading {
     gap: 24px;

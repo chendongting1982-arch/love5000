@@ -5,9 +5,10 @@
 九个独立服务 `lovestory`、`imagetemplate`、`python-a`、`quant-a`、`scrapling-ui`、`skill-finder`、`personal-agent`、`lottery`、`health`
 均提供 `GET /api/health`，响应顶层必须包含布尔值 `success=true` 和稳定的 `service`
 标识。`website` 使用 `ServiceHealthChecker` 并行巡检，通过
-`GET /api/services/health` 返回最近结果。默认启动时巡检一次，后续间隔 30 分钟。默认检查 12 个目标：
-上述九个服务，加上经 `website` 适配的 `strata`、`aimedia`、`h3`
-（`http://127.0.0.1:8080/api/services/local/{service}/health`）；顺序以
+`GET /api/services/health` 返回最近结果。默认启动时巡检一次，后续间隔 30 分钟。默认检查 13 个目标：
+上述九个服务，加上经 `website` 适配的 `strata`、`aimedia`、`h3`、`local-model-panel`
+（`http://127.0.0.1:8080/api/services/local/{service}/health` 与
+`http://127.0.0.1:8080/api/services/local-model-panel/health`）；顺序以
 `website/src/main/resources/application.yml` 的 `website.service-health.services` 为准。
 HTTP 200 表示成功返回聚合响应。顶层 `success=true` 表示巡检已生成汇总，即使全部目标离线仍可为 true，`healthy` 表示是否所有目标均在线。
 单个目标在 HTTP 2xx 且响应顶层布尔值 `success=true` 时判定为健康。
@@ -35,6 +36,7 @@ HTTP 200 表示成功返回聚合响应。顶层 `success=true` 表示巡检已�
 `love5000` 是一个 Java 8 + Spring Boot 2.6.13 的 Maven 多模块项目，父工程 artifactId 为 `love530`。当前模块：
 
 - `lottery`：`website/lottery` 独立 Python 服务（5179），双色球/大乐透历史数据操作台与研究报告；01 第 9 个入口，仅点击启动。
+- `local-model-panel`：宿主机本地模型控制台（8199，`L:/talking/panel` 单文件 Python 应用），统一管理 Qwen4、ComfyUI、AIMedia Studio、IndexTTS 与 MuseTalk；作为「模型与视频」页的数据源，不占首页 Dock，不加入 Maven 聚合。
 - `personal-agent`：Java 个人长期资料库（5178），真实 Obsidian Vault + Quartz 阅读/检索/双链 + 引用式 AI 分析；仅03点击启动。
 - `health`：独立健康管理（5180），复用现有 Vault，体检归档、离线标准化、文档解析和历年对照；仅 03 点击启动。
 - `vault-core`：`personal-agent` 与 `health` 共用的 Vault、登录与模型路由基础库。
@@ -234,7 +236,7 @@ npm run test -- --run
 npm run build
 ```
 
-日常本地联调直接启动 `website`：它会自动检查并拉起 `python-a` 和 `quant-a`；`scrapling-ui`、`skill-finder`、`lottery` 由首页按钮点击启动，`personal-agent` 由 03 Deep Woods 的个人资料库卡片点击启动，首次使用前完成一次上面的环境准备即可。
+日常本地联调直接启动 `website`：它会自动检查并拉起 `python-a` 和 `quant-a`；`scrapling-ui`、`skill-finder`、`lottery` 由首页按钮点击启动，「模型与视频」页会自动启动本地模型控制台，`personal-agent` 由 03 Deep Woods 的个人资料库卡片点击启动，首次使用前完成一次上面的环境准备即可。
 
 ## 项目结构
 
@@ -392,7 +394,7 @@ website/skill-finder/
 - `lovestory/service`：业务逻辑层，吉他视频上传、封面上传、OSS 删除和响应组装集中在 `GuitarVideoService` / `GuitarVideoServiceImpl`。
 - `lovestory/src/main/resources/mapper`：MyBatis XML Mapper，SQL 写在这里。
 - `lovestory/src/main/resources/static`：恋爱相册、小游戏、留言板、照片墙和吉他视频卡片静态页面。
-- `website/src/main/resources/static/prompt-console`：静态提示词库页面、两级分类交互和服务端数据接入。页面采用深色影院式设计：置顶玻璃胶囊导航、全出血电影化 Hero、capabilities 无缝 Bento、两级分类 bento、无限跑马灯与巨型 CTA 页脚；动效集中在 `prompt-console-motion.js`（GSAP + ScrollTrigger，本地 `js/vendor/gsap.min.js` 与 `js/vendor/ScrollTrigger.min.js` 均为 3.12.5），`prefers-reduced-motion` 或脚本缺失时自动降级为静态布局与 CSS 动画。数据通过 `/api/prompts` 系列接口从 MySQL 读取（服务端分页/搜索），不再直接 fetch 本地 JSON；`prompt-category-groups.js` 保留为导入工具与 node 测试的“大分类 -> 小分类”映射数据源，页面运行时不依赖它。
+- `website/src/main/resources/static/prompt-console`：静态提示词库页面、两级分类交互和服务端数据接入。页面采用深色工具式设计，保留标题、主导航与返回、搜索、四个筛选、分类/来源/计数、提示词卡片、添加与详情弹层；不再包含营销 Hero、功能介绍 Bento、跑马灯或大页脚 CTA。动效集中在 `prompt-console-motion.js`（本地 GSAP 3.12.5），只对现存页头与工具栏做渐进增强，`prefers-reduced-motion` 或脚本缺失时保持静态。数据通过 `/api/prompts` 系列接口从 MySQL 读取（服务端分页/搜索），每次筛选使用代次校验，旧搜索/旧分页响应不得覆盖最新结果；`prompt-category-groups.js` 保留为导入工具与 node 测试的“大分类 -> 小分类”映射数据源，页面运行时不依赖它。
 - `website/demos`：示例性质的 Web、OSS、Nacos Discovery 代码。
 - `imagetemplate/controller`：图片模板 API。
 - `imagetemplate/service`：精选模板加载、大库加载适配、两级功能分类、聚合分页、prompt 渲染和 OpenAI 图片生成服务；功能规则集中在 `TemplateFunctionClassifier`，不扫描完整 Prompt。
@@ -483,9 +485,10 @@ website/skill-finder/
 - 当前主页面采用四场景电影化单视口布局，服务入口位于底部液态玻璃 Dock；新增入口时沿用现有 `service-card` 结构，并验证桌面宽度和移动端横向滚动。
 - 四场景仅展示原风景视频，不添加车窗覆盖图或车窗晃动动画；保留暗角、颗粒、背景降级和原视频切换时序。
 - 四段场景片各 10.04 秒且首尾不是同一镜头，原生 `loop` 会先停帧再跳回第一帧。循环走 `setupVideoSwitcher` 的交叉淡化补层：`.scene-video--loop` 按当前场景由脚本动态创建（不写进 `index.html`，四段原视频与 URL 不变），在原视频最后 1 秒从第一帧起播并接管，原视频在自己不可见时才回到片头。**关键**：两层上下叠放，只能让上层补层改变 `opacity`，下层原视频必须始终保持不透明——两层同时半透明时合成覆盖率只有 `上层 + 下层 × (1 − 上层)`（中点仅 75%），会透出深色背景，观感就是“突然黑一下”。`loopFadeMs` 必须与 `.scene-video--loop` 的 `opacity` 过渡一致；`play()` 被拒绝或片段过短时退回原生 `loop`；切换场景必须等新视频 `readyState ≥ 2` 再淡入。验证：`node website/src/test/js/homepage-video-loop.test.js`。
-- 四场景按钮通过 `data-scene-title` / `data-scene-statement` / `data-scene-badge` 配置各自文案，通过 `data-scene-dock` 选择服务目录。01 Golden Hour 保留原文案与 9 个入口；03 Deep Woods 的 `deep-woods-service-dock` 展示“个人资料库”（5178）和“健康管理”（5180），均点击启动；02 Still Water、04 Quiet Dawn 使用独立目录，未添加卡片时隐藏整个 Dock。背景视频、动画和切换时序保持不变。
+- 四场景按钮通过 `data-scene-title` / `data-scene-statement` 配置各自诗句，通过 `data-scene-dock` 选择服务目录；不再使用场景 badge 文案。01 Golden Hour 保留原诗句与 9 个入口；03 Deep Woods 的 `deep-woods-service-dock` 展示“个人资料库”（5178）和“健康管理”（5180），均点击启动；02 Still Water、04 Quiet Dawn 使用独立目录，未添加卡片时隐藏整个 Dock。背景视频、动画和切换时序保持不变。
 - 主页面入口需要包含服务名称、端口或访问标识，并配置实时可用性检测地址。
 - 入口样式和状态点维护在 `website/src/main/resources/static/css/style.css`，健康检测逻辑维护在 `website/src/main/resources/static/js/script.js`。
+- 普通入口继续使用 30 分钟聚合缓存；5 个按需入口（`scrapling-ui`、`skill-finder`、`lottery`、`personal-agent`、`health`）在初始化和既有刷新时额外按卡片读取同源 `GET /api/services/{name}/status` 的 `running`，真实状态优先于缓存，状态请求失败显示“状态未知”或回退可信快照，不把网络/聚合故障标成全部离线。点击按需卡片始终走幂等 `POST /start`，不以缓存绿点直接跳转失效端口；启动失败原因显示在当前可见 Dock 的即时反馈中。
 - 如果新增服务没有专门健康检查接口，优先使用其首页或登录页作为检测地址；跨端口检测可使用前端 `no-cors` 方式，只把网络失败视为不可用。
 - 顶部导航只保留登录、注册账户操作；登录成功后切换为退出。新增服务入口只加入底部服务 Dock，不在顶部增加按钮或汉堡菜单。
 
@@ -503,6 +506,7 @@ website/skill-finder/
 - `personal-agent`：`5178`
 - `health`：`5180`
 - `lottery`：`5179`
+- `local-model-panel`：`8199`（宿主机面板，不随 website 启停）
 
 ### 数据库
 
@@ -731,7 +735,7 @@ POST /api/v1/admin/collections
 - `lovestory` 页面放在 `lovestory/src/main/resources/static`。
 - `lovestory` 吉他视频卡片模块维护在 `lovestory/src/main/resources/static/index.html`，替代原 `甜蜜回忆 · Memory Cards` 模块；视频卡片数据来自 `/api/guitar-videos`，不要再硬编码视频 URL。
 - `website` 主页资源放在 `website/src/main/resources/static/css`、`static/js`、`static/img`。
-- `website` 静态提示词库资源放在 `website/src/main/resources/static/prompt-console`，分类采用“大分类 -> 小分类”两级结构；页面动效使用本地 `js/vendor/gsap.min.js` + `js/vendor/ScrollTrigger.min.js`（均为 3.12.5）与 `prompt-console-motion.js`，脚本缺失或 `prefers-reduced-motion` 时降级为静态。页面数据通过 `/api/prompts` 系列接口从 MySQL 读取（服务端分页/搜索），不再直接 fetch 本地 JSON。
+- `website` 静态提示词库资源放在 `website/src/main/resources/static/prompt-console`，分类采用“大分类 -> 小分类”两级结构；页面动效使用本地 `js/vendor/gsap.min.js`（3.12.5）与 `prompt-console-motion.js`，只增强现存页头和工具栏，脚本缺失或 `prefers-reduced-motion` 时降级为静态。页面数据通过 `/api/prompts` 系列接口从 MySQL 读取（服务端分页/搜索），每次筛选使用代次校验，旧搜索、旧分页和旧详情响应不能覆盖最新状态。
 - `imagetemplate` 页面放在 `imagetemplate/src/main/resources/static`；47 条精选模板位于模块 `templates`，4409 条大库由 Maven 从 website 唯一源复制进 classpath。页面保持原生 HTML/CSS/JavaScript 四场景单视口结构，列表禁止一次请求或渲染全部 4456 条，移动端和 `prefers-reduced-motion` 必须可用。
 - `python-a` 页面放在 `website/python-a/index.html`、`website/python-a/app.js`、`website/python-a/styles.css`，由 `website/python-a/server.py` 直接提供静态访问。
 - `quant-a` 页面放在 `website/quant-a/web`，由 `website/quant-a/main.py` 通过 FastAPI 静态资源能力提供访问。
@@ -806,7 +810,7 @@ mvn -pl imagetemplate -am test
 python scripts/run-regression.py
 ```
 
-脚本依次运行 `website/src/test/js` 下四份 Node 测试（`homepage-motion.test.js`、`homepage-video-loop.test.js`、`service-health.test.js`、`prompt-console/prompt-category-groups.test.js`）、`python -m unittest discover -s website/model-routing`、`python scripts/sync-model-picker.py --check`、`python scripts/sync-model-routing.py --check`，最后执行 Maven 离线白名单测试 `mvn -o -pl website,personal-agent -am -Dtest=ServiceHealthCheckerTest,ServiceHealthAggregatorTest,ServiceHealthControllerTest,ModelRoutingServiceTest,KnowledgeIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test`。
+脚本依次运行 `website/src/test/js` 下四份 Node 测试（`homepage-motion.test.js`、`homepage-video-loop.test.js`、`service-health.test.js`、`prompt-console/prompt-category-groups.test.js`）、`python -m unittest discover -s website/model-routing`、`python scripts/sync-model-picker.py --check`、`python scripts/sync-model-routing.py --check`，最后执行 Maven 离线白名单测试 `mvn -o -pl website,personal-agent -am -Dtest=ServiceHealthCheckerTest,ServiceHealthAggregatorTest,ServiceHealthControllerTest,ModelRoutingServiceTest,KnowledgeIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test`。`service-health.test.js` 同时覆盖按需入口状态/启动乱序、提示词查询与模型日志竞态。
 
 两个 `--check` 只读比较部署副本。Java 测试使用 Maven 本地仓库以及测试替身。脚本兼容 Python 3.7+ 和 Windows `mvn.cmd`。全部通过返回 0，检查失败返回 1，只有运行工具缺失时返回 2。
 
@@ -1067,27 +1071,28 @@ Use the default five-label triage vocabulary: `needs-triage`, `needs-info`, `rea
 
 Single-context layout: root `CONTEXT.md` and `docs/adr/`, created lazily when needed. See `docs/agents/domain.md`.
 
-## 本机模型与视频服务管理（2026-10-11）
+## 本机模型与视频服务管理（2026-12-11 合并）
 
-首页 Dock 将「Qwen 本地模型」「视频操作台」「H3 音视频模型」合并为「模型与视频」，共8个入口。统一卡片进入 `/local-services/index.html`，首页每30分钟检测管理页可访问性；三个服务仍在管理页分别操作，每30分钟刷新各自状态，统一健康检查清单保留三项探测。
+首页 Dock 的「模型与视频」是唯一入口（9 个入口之一），直接打开 `/local-services/index.html`。该页不再展示已退役的 Qwen3.8 / Strata（9999），而是直接渲染本地模型控制台管理的 5 个服务：
 
-管理页借鉴 MotionSite 网站的排版与动效思路，采用独立设计的深色冰蓝工作台、Geist 字体与紧凑三服务网格；首屏背景使用 MotionSite 背景库的 Pulse 等离子光环静音循环视频，不复用其他操作台的风景素材。桌面三列、平板两列且 H3 横跨整行、手机单列；原有服务按钮、API 和30分钟状态刷新保留。动效集中在 `static/local-services/motion.js`，复用本地 GSAP/ScrollTrigger 3.12.5，提供首屏入场、能力速览切换、文字渐显及几何视觉缩放/淡化。视频与海报位于 `static/local-services/media/`（10秒、1280×720、24fps、约2MB）；支持顶部暂停/播放、隐藏标签页及滚出背景区域自动暂停，视频失败保留 JPG 与 CSS 背景，`prefers-reduced-motion` 下不下载视频。背景播放不依赖 GSAP；动效库缺失时保留可操作页面，无需 npm 构建。
+| 服务 | 端口 | 管理操作 |
+| --- | --- | --- |
+| Qwen4-35B-A3B UD-Q8_K_XL | 18080 | 启动、停止、打开、日志 |
+| MiniMax-H3 / ComfyUI | 8189 | 启动、停止、打开、日志 |
+| AIMedia Studio | 8190 | 启动、停止、打开、日志 |
+| IndexTTS-2.5 | 7860 | 启动、停止、打开、日志 |
+| MuseTalk | 7861 | 启动按钮灰显（面板未配置 cmd），可查看日志 |
 
-| 服务 | 本机目录 | 端口 | 管理操作 |
-| --- | --- | --- | --- |
-| Strata / Qwen3.8-Flash-Next IQ3_S | `F:/model/Strata` | 9999 | 只启动服务、加载模型、卸载模型、关闭服务 |
-| AIMedia 视频操作台 | `D:/Code/Java_Code/AIMedia` | 8190 | 启动、关闭、打开操作台 |
-| H3 / ComfyUI 生成引擎 | `D:/Code/Java_Code/AIMedia/ComfyUI` | 8189 | 启动引擎、释放模型内存、关闭引擎、打开 ComfyUI |
+页面打开时先调用 `POST /api/services/local-model-panel/start` 确保面板运行，再通过 `GET /api/services/local-model-panel/state` 读取 `services`、`assets` 和系统信息；卡片启停调用 `POST /api/services/local-model-panel/services/{id}/{start|stop}`，日志调用 `GET /api/services/local-model-panel/log?service={id}`。这些代理只允许本机回环地址与同源请求，不接受浏览器传入命令、PID、路径或任意 URL。页面每 10 秒刷新；Qwen4 与 H3 不建议同时常驻，生成视频前先停止 Qwen4。
 
-三个应用继续独立运行，不加入 Maven modules，不随 website 自动启动或关闭。`website.local-services` 配置本机目录、端口和180秒启动等待；目录可通过 `STRATA_HOME`、`AIMEDIA_HOME` 覆盖。入口仅适用于运行这些应用的 Windows 主机；使用 UU 远程操作主机上的浏览器也可管理。
+`L:/talking/panel` 是单文件 Python 控制台（`panel.py` + `panel.json`，仅标准库），继续独立运行，不加入 Maven modules，不随 website 启动或关闭。面板目录用 `LOCAL_MODEL_PANEL_HOME` 覆盖（默认 `L:/talking/panel`），解释器用 `LOCAL_MODEL_PANEL_COMMAND` 覆盖（默认 `python`）；启动命令为 `python panel.py --port 8199 --no-open`，`--no-open` 避免服务端再弹浏览器窗口。
 
-API：`GET /api/services/local/{strata|aimedia|h3}/status`；同路径 `/health` 在在线时返回HTTP200、`success=true`和稳定的`service`标识，离线时HTTP503。`POST /api/services/local/{service}/{start|load|unload|stop}` 执行操作，只有Strata支持load，AIMedia不支持unload。修改请求需 `X-Love530-Local: 1`；仅允许回环地址、localhost/127.0.0.1/::1 Host与同源Origin，不能传入自定义命令或PID。统一 `/api/services/health` 默认检查 12 个目标，包括上述三个本机适配与九个独立服务。
+后端位于 `website/src/main/java/com/example/website/integration/modelpanel/`：`LocalModelPanelProcessManager` 负责启动/复用面板；`LocalModelPanelProbe` 以 `/api/state` 返回 200 且含 `services` 数组判定在线；`LocalModelPanelGateway` 代理状态、启停和日志。`/api/services/local-model-panel/{start,status,health}` 保留；统一健康清单 13 个目标（含 `local-model-panel` 与旧的 `strata`/`aimedia`/`h3` 适配）。
 
-Strata以`--lazy`启动服务，第一条生成请求或「加载模型」按钮才加载权重；「卸载模型」保留API和权重文件。AIMedia通过已有GPU Python环境直接启动操作台后端，不在这里顺带启动H3。H3在提交生成任务后才加载权重，页面不把「引擎在线」或「权重已安装」谎报为「模型已加载」。释放调用ComfyUI `/free`，是异步请求，作用于该引擎缓存的模型，不删除权重和作品。视频队列或操作台作业忙碌时返回409，无法确认队列时拒绝释放/停止。启动生成任务前先卸载Qwen，避免两个大型模型争用内存和显存。
+旧的 `GET/POST /api/services/local/{strata|aimedia|h3}/...` 与 `website.local-services` 配置继续保留，用于模型路由和兼容，不再是该页面的数据源；Qwen3.8 / Strata 不再出现在页面。管理页改为与首页一致的暮色电影感工作台：炭黑、暖玻璃与蜂蜜金，标题沿用首页 Instrument Serif / Noto Serif SC；横幅使用 `static/local-services/media/studio-dusk.webp`，首页 01 第 08 张卡片使用同源裁切 `studio-dusk-card.webp`。页面为纯静态原生 HTML/CSS/JS，不使用 GSAP、视频背景或大幅滚动动画，`prefers-reduced-motion` 下仅保留短状态过渡；无需 npm 构建。页面只保留标题、主行动、服务卡片、短状态、关键 GPU 提示、资产和三条使用顺序；空资产节默认隐藏；日志抽屉切换服务或关闭重开时丢弃旧响应，旧消息定时器在替换状态前清理。
 
-后端位于 `website/src/main/java/com/example/website/integration/local/`，停止脚本为classpath中的 `local-services/stop-service.ps1`。只停止命令同时匹配项目路径、脚本与端口的Python进程，拒绝停止占用端口的其他应用。日志在启动应用的工作目录中，文件名`love530-service.log`。新页面不需要npm构建。
+验证：`mvn -pl website -am test`；`node --check website/src/main/resources/static/local-services/app.js`；`node website/src/test/js/homepage-motion.test.js`；启动 website 后 `curl http://127.0.0.1:8080/api/services/local-model-panel/state`，面板在线时应返回 `success=true` 和 5 个服务。
 
-验证：`mvn -pl website -am test -Dtest=LocalServicesManagerTest,LocalServicesControllerTest,ServiceHealthPropertiesTest,ServiceHealthAggregatorTest,ServiceHealthCheckerTest,ServiceHealthControllerTest,HomepageStaticAssetsTest,WebsiteApplicationTests -Dsurefire.failIfNoSpecifiedTests=false`；`node --check website/src/main/resources/static/local-services/app.js`；`node website/src/test/js/homepage-motion.test.js`。单元测试不加载真实模型、不生成视频、不连接真实数据库。
 
 ## 个人长期资料库（Obsidian + Quartz，03 Deep Woods，5178）
 
@@ -1148,7 +1153,9 @@ AI 沿用统一文本模型入口，原配置来自根 `model.properties` 的 `s
 
 `ServiceHealthMonitor` 在 website 的 `ApplicationReadyEvent` 后统一巡检一次，完成后每半小时巡检；
 `GET /api/services/health` 返回最近结果，打开或刷新多个首页不会额外请求子服务。
-首页按 `data-health-service` 项目名匹配聚合结果，每半小时读取一次；website 自身页面入口仍检查页面可达性。
+首页普通入口按 `data-health-service` 项目名匹配聚合结果，每半小时读取一次；website 自身页面入口仍检查页面可达性。
+5 个按需入口在初始化和同一刷新周期内独立读取 `GET /api/services/{name}/status`，真实 `running` 优先于聚合缓存；状态失败显示未知或回退可信快照，旧状态响应和旧聚合响应不得覆盖更新的启动反馈。
+按需入口点击始终调用幂等 `POST /start`，启动成功后使用响应中的可信本机 URL；新窗口被拦截时保留“已启动 · 点击打开”，第二次点击直接打开已验证地址；失败原因显示在当前可见 Dock 的 aria-live 反馈中。
 本机模型管理页首次进入读取状态，此后每半小时自动刷新，手动启停、加载及卸载后立即更新状态。
 后台巡检不依赖浏览器是否打开。启动子服务时必要的就绪确认保留，不使用半小时周期等待启动。
 
@@ -1213,10 +1220,13 @@ Python 公共源码改动后执行 `python scripts/sync-model-routing.py`，再�
 首页 01 Golden Hour 由 8 个入口扩为 9 个，新增「开奖数据操作台」（`website/lottery`，5179）。
 该服务是独立 Python 进程：`server.py` 托管操作台页面并提供 `/api/health`、`/api/status`、`/api/update`；
 数据为 6466 期官方开奖，页面支持排序、筛选、走势矩阵、统计与透视，以及一键增量刷新。
+抓取默认沿用系统代理，代理失效时自动切换为直连并继续更新；可用 `LOTTERY_PROXY` 显式指定代理，
+失败信息会附带异常类型（如 `ProxyError`）。
 
 website 侧新增 `integration/lottery`（`LotteryProcessManager` + `LotteryController`）、
-`application.yml` 的 `lottery.click-start` 与健康清单末项；首页 Dock 改为 `repeat(9, minmax(0, 1fr))`，
-徽标文案改为“9 个入口”。验证：`mvn -pl website -am test`，以及 `curl http://127.0.0.1:5179/api/health`。
+`application.yml` 的 `lottery.click-start` 与健康清单末项；首页 Dock 为 `repeat(9, minmax(0, 1fr))`，
+保留 9 列与 9 个入口（2026-12-10 曾增加「本地模型」入口，2026-12-11 收为「模型与视频」页内入口，见本地模型控制台一节）。
+验证：`mvn -pl website -am test`，以及 `curl http://127.0.0.1:5179/api/health`。
 
 ## 统一模型的浏览器跨域预检（2026-11-16）
 

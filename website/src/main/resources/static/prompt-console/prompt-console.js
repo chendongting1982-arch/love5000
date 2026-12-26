@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
     var PAGE_SIZE = 48;
     var SEARCH_DEBOUNCE_MS = 300;
     var state = {
@@ -9,7 +9,13 @@
         activeCategory: "all",
         currentPage: 1,
         loadedAll: true,
-        activePrompt: null
+        activePrompt: "",
+        activeEntry: null,
+        querySeq: 0,
+        loading: false,
+        loadError: "",
+        detailSeq: 0,
+        activeController: null
     };
 
     var elements = {};
@@ -26,6 +32,7 @@
         elements.sourceList = $(".source-list");
         elements.categoryList = $(".category-list");
         elements.entryList = $(".entry-list");
+        elements.entryStatus = $(".entry-status");
         elements.searchInput = $(".search-input");
         elements.sourceFilter = $(".source-filter");
         elements.groupFilter = $(".group-filter");
@@ -34,17 +41,20 @@
         elements.dialog = $(".entry-dialog");
         elements.dialogTitle = $(".dialog-title");
         elements.dialogSource = $(".dialog-source");
+        elements.dialogStatus = $(".dialog-status");
         elements.dialogTags = $(".dialog-tags");
         elements.dialogPrompt = $(".dialog-prompt");
         elements.dialogLicense = $(".dialog-license");
         elements.dialogLink = $(".dialog-link");
         elements.dialogClose = $(".dialog-close");
+        elements.dialogRetry = $(".dialog-retry");
         elements.copyDialogButton = $(".copy-dialog-button");
         elements.addButton = $(".add-prompt-button");
         elements.addDialog = $(".add-dialog");
         elements.addForm = $(".add-form");
         elements.addClose = $(".add-close");
         elements.addCancel = $(".add-cancel-button");
+        elements.addSubmitButton = $(".add-submit-button");
         elements.addTitleInput = $(".add-title-input");
         elements.addCategoryInput = $(".add-category-input");
         elements.addTagsInput = $(".add-tags-input");
@@ -69,6 +79,24 @@
         });
     }
 
+    function setEntryStatus(message, error) {
+        if (!elements.entryStatus) {
+            return;
+        }
+        elements.entryStatus.textContent = message || "";
+        elements.entryStatus.classList.toggle("is-error", !!error);
+        elements.entryStatus.hidden = !message;
+    }
+
+    function setDialogStatus(message, error) {
+        if (!elements.dialogStatus) {
+            return;
+        }
+        elements.dialogStatus.textContent = message || "";
+        elements.dialogStatus.classList.toggle("is-error", !!error);
+        elements.dialogStatus.hidden = !message;
+    }
+
     function loadMeta() {
         return fetchJson("/api/prompts/meta")
             .then(function (payload) {
@@ -89,7 +117,9 @@
                 applyFilters();
             })
             .catch(function () {
-                elements.entryList.innerHTML = '<div class="empty-state">合集数据加载失败，请检查服务与数据库连接。</div>';
+                setEntryStatus("", false);
+                elements.entryList.innerHTML = '<div class="empty-state">合集数据加载失败，请检查服务与数据库连接。'
+                    + ' <button class="retry-button" type="button" data-retry-meta>重试</button></div>';
             });
     }
 
@@ -182,34 +212,97 @@
     }
 
     function applyFilters() {
+        if (!state.meta) {
+            return;
+        }
         var params = currentParams();
+        state.querySeq += 1;
+        state.loading = false;
+        state.loadError = "";
         state.entries = [];
         state.currentPage = 1;
         state.loadedAll = false;
         renderCategories();
-        fetchPage(params, true);
+        setEntryStatus("", false);
+        fetchPage(params, true, state.querySeq, 1);
     }
 
-    function fetchPage(params, reset) {
-        elements.entryList.innerHTML = reset ? '<div class="empty-state">加载中…</div>' : elements.entryList.innerHTML;
-        return fetchJson(buildQuery(params, state.currentPage, PAGE_SIZE))
+    function retryPage() {
+        if (state.loading || !state.meta) {
+            return;
+        }
+        var params = currentParams();
+        if (state.entries.length) {
+            fetchPage(params, false, state.querySeq, state.currentPage + 1);
+            return;
+        }
+        fetchPage(params, true, state.querySeq, 1);
+    }
+
+    function fetchPage(params, reset, sequence, page) {
+        var controller = null;
+        if (typeof AbortController !== "undefined") {
+            controller = new AbortController();
+        }
+        if (state.activeController) {
+            state.activeController.abort();
+        }
+        state.activeController = controller;
+        state.loading = true;
+        state.loadError = "";
+
+        if (reset) {
+            elements.entryList.innerHTML = '<div class="empty-state">加载中…</div>';
+        } else {
+            renderEntries();
+        }
+
+        var options = { cache: "no-store" };
+        if (controller) {
+            options.signal = controller.signal;
+        }
+
+        return fetchJson(buildQuery(params, page, PAGE_SIZE), options)
             .then(function (payload) {
-                if (reset) {
-                    state.entries = payload.entries || [];
-                } else {
-                    state.entries = state.entries.concat(payload.entries || []);
+                if (sequence !== state.querySeq) {
+                    return;
                 }
-                state.totalVisible = payload.total || 0;
+                var newEntries = payload && Array.isArray(payload.entries) ? payload.entries : [];
+                if (reset) {
+                    state.entries = newEntries;
+                } else {
+                    state.entries = state.entries.concat(newEntries);
+                }
+                state.totalVisible = payload && Number(payload.total) ? Number(payload.total) : 0;
+                state.currentPage = page;
                 state.loadedAll = state.entries.length >= state.totalVisible;
+                state.loading = false;
+                state.loadError = "";
+                setEntryStatus("", false);
                 renderEntries();
                 updateCounts();
             })
-            .catch(function () {
-                elements.entryList.innerHTML = '<div class="empty-state">提示词加载失败，请稍后重试。</div>';
+            .catch(function (error) {
+                if (sequence !== state.querySeq || (error && error.name === "AbortError")) {
+                    return;
+                }
+                state.loading = false;
+                state.loadError = "提示词加载失败，请稍后重试。";
+                if (!state.entries.length) {
+                    elements.entryList.innerHTML = '<div class="empty-state">' + state.loadError
+                        + ' <button class="retry-button" type="button" data-retry-page>重试</button></div>';
+                } else {
+                    setEntryStatus(state.loadError, true);
+                    renderEntries();
+                }
+                updateCounts();
             });
     }
 
     function renderCategories() {
+        if (!state.meta) {
+            return;
+        }
         elements.categoryCount.textContent = String(state.meta.groups.length);
         var html = '<button class="category-chip category-chip-all' + (state.activeGroup === "all" && state.activeCategory === "all" ? " active" : "") + '" type="button" data-group-value="all">'
             + '<span>全部分类</span><strong>' + state.meta.total + '</strong></button>';
@@ -228,6 +321,9 @@
     }
 
     function renderSources() {
+        if (!state.meta) {
+            return;
+        }
         elements.sourceCount.textContent = String(state.meta.sources.length);
         elements.sourceList.innerHTML = state.meta.sources.map(function (source) {
             var status = source.status || "imported";
@@ -244,8 +340,17 @@
     }
 
     function renderEntries() {
+        if (state.loading && !state.entries.length) {
+            elements.entryList.innerHTML = '<div class="empty-state">加载中…</div>';
+            return;
+        }
         if (!state.entries.length) {
-            elements.entryList.innerHTML = '<div class="empty-state">当前没有可显示的提示词。可以换一个关键词、来源或分类。</div>';
+            if (state.loadError) {
+                elements.entryList.innerHTML = '<div class="empty-state">' + state.loadError
+                    + ' <button class="retry-button" type="button" data-retry-page>重试</button></div>';
+            } else {
+                elements.entryList.innerHTML = '<div class="empty-state">当前没有可显示的提示词。可以换一个关键词、来源或分类。</div>';
+            }
             return;
         }
         var cards = state.entries.map(function (entry, index) {
@@ -266,7 +371,8 @@
                 + '</article>';
         });
         if (!state.loadedAll) {
-            cards.push('<button class="load-more-button" type="button">加载更多</button>');
+            var label = state.loading ? "加载中…" : (state.loadError ? "加载失败 · 点击重试" : "加载更多");
+            cards.push('<button class="load-more-button" type="button" data-load-more' + (state.loading ? " disabled" : "") + '>' + label + '</button>');
         }
         elements.entryList.innerHTML = cards.join("");
 
@@ -280,8 +386,12 @@
     }
 
     function updateCounts() {
-        elements.entryCount.textContent = String(state.meta ? state.meta.total : 0);
-        elements.visibleCount.textContent = String(state.totalVisible);
+        if (elements.entryCount) {
+            elements.entryCount.textContent = String(state.meta ? state.meta.total : 0);
+        }
+        if (elements.visibleCount) {
+            elements.visibleCount.textContent = String(state.totalVisible);
+        }
     }
 
     function findGroupForCategory(categoryName) {
@@ -329,15 +439,45 @@
         if (!entry) {
             return;
         }
-        fetchJson("/api/prompts/" + entry.id)
+        state.activeEntry = entry;
+        loadEntryDetail(entry);
+    }
+
+    function loadEntryDetail(entry) {
+        var sequence = state.detailSeq + 1;
+        state.detailSeq = sequence;
+        state.activePrompt = "";
+        elements.dialogTitle.textContent = entry.title || "提示词详情";
+        elements.dialogSource.textContent = (entry.sourceName || "") + " · " + (entry.groupName || entry.category || "") + " / " + (entry.category || "");
+        elements.dialogTags.innerHTML = "";
+        elements.dialogPrompt.textContent = "正在读取完整提示词…";
+        elements.dialogLicense.textContent = "";
+        elements.dialogLink.hidden = true;
+        elements.copyDialogButton.disabled = true;
+        elements.dialogRetry.hidden = true;
+        setDialogStatus("加载中…", false);
+        if (!elements.dialog.open) {
+            elements.dialog.showModal();
+        }
+        elements.dialogClose.focus();
+
+        fetchJson("/api/prompts/" + encodeURIComponent(entry.id))
             .then(function (payload) {
-                if (!payload || !payload.entry) {
+                if (sequence !== state.detailSeq) {
                     return;
+                }
+                if (!payload || !payload.entry) {
+                    throw new Error("详情为空");
                 }
                 showEntryDialog(payload.entry);
             })
-            .catch(function () {
-                elements.dialogTitle.textContent = "加载失败";
+            .catch(function (error) {
+                if (sequence !== state.detailSeq) {
+                    return;
+                }
+                elements.copyDialogButton.disabled = true;
+                elements.dialogRetry.hidden = false;
+                setDialogStatus("详情加载失败：" + (error && error.message ? error.message : "请稍后重试"), true);
             });
     }
 
@@ -350,8 +490,17 @@
         }).join("") + (isMostlyEnglish(detail.prompt || "") ? '<span class="tag language-tag">英文原文</span>' : "");
         elements.dialogPrompt.textContent = detail.prompt || "";
         elements.dialogLicense.textContent = "授权：" + (detail.license || "User-provided authorization");
-        elements.dialogLink.href = detail.sourceUrl || "#";
-        elements.dialog.showModal();
+        var sourceUrl = detail.sourceUrl || "";
+        if (/^https?:\/\//i.test(sourceUrl)) {
+            elements.dialogLink.href = sourceUrl;
+            elements.dialogLink.hidden = false;
+        } else {
+            elements.dialogLink.hidden = true;
+            elements.dialogLink.setAttribute("href", "#");
+        }
+        elements.copyDialogButton.disabled = false;
+        elements.dialogRetry.hidden = true;
+        setDialogStatus("", false);
     }
 
     function openAddDialog() {
@@ -398,7 +547,7 @@
             license: elements.addLicenseInput.value.trim()
         };
 
-        elements.addForm.querySelector(".add-submit-button").disabled = true;
+        elements.addSubmitButton.disabled = true;
         fetchJson("/api/prompts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -416,20 +565,51 @@
                 showAddError(error.message || "保存失败，请稍后重试");
             })
             .then(function () {
-                elements.addForm.querySelector(".add-submit-button").disabled = false;
+                elements.addSubmitButton.disabled = false;
             });
     }
 
+    function setCopyFeedback(text) {
+        elements.copyDialogButton.textContent = text;
+        window.setTimeout(function () {
+            elements.copyDialogButton.textContent = "复制提示词";
+        }, 1800);
+    }
+
+    function selectPromptText() {
+        try {
+            var range = document.createRange();
+            range.selectNodeContents(elements.dialogPrompt);
+            var selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+        } catch (error) {
+            // 选区失败时仍保留可见的复制失败提示。
+        }
+    }
+
+    function copyFailed() {
+        elements.copyDialogButton.textContent = "复制失败";
+        setDialogStatus("无法写入剪贴板，请在下方手动选择并复制提示词。", true);
+        selectPromptText();
+        window.setTimeout(function () {
+            elements.copyDialogButton.textContent = "复制提示词";
+        }, 1800);
+    }
+
     function copyActivePrompt() {
-        if (!state.activePrompt || !navigator.clipboard) {
+        if (!state.activePrompt) {
+            setDialogStatus("没有可复制的内容。", true);
+            return;
+        }
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+            copyFailed();
             return;
         }
         navigator.clipboard.writeText(state.activePrompt).then(function () {
-            elements.copyDialogButton.textContent = "已复制";
-            window.setTimeout(function () {
-                elements.copyDialogButton.textContent = "复制提示词";
-            }, 1400);
-        });
+            setDialogStatus("", false);
+            setCopyFeedback("已复制");
+        }, copyFailed);
     }
 
     function debounce(fn, wait) {
@@ -466,10 +646,19 @@
             }
         });
         elements.entryList.addEventListener("click", function (event) {
-            var loadMore = event.target.closest(".load-more-button");
-            if (loadMore) {
-                state.currentPage += 1;
-                fetchPage(currentParams(), false);
+            if (event.target.closest("[data-retry-meta]")) {
+                loadMeta();
+                return;
+            }
+            if (event.target.closest("[data-retry-page]")) {
+                retryPage();
+                return;
+            }
+            if (event.target.closest("[data-load-more]")) {
+                if (state.loading || state.loadedAll) {
+                    return;
+                }
+                fetchPage(currentParams(), false, state.querySeq, state.currentPage + 1);
                 return;
             }
             var button = event.target.closest("[data-entry-index]");
@@ -478,7 +667,13 @@
             }
         });
         elements.dialogClose.addEventListener("click", function () {
+            state.detailSeq += 1;
             elements.dialog.close();
+        });
+        elements.dialogRetry.addEventListener("click", function () {
+            if (state.activeEntry) {
+                loadEntryDetail(state.activeEntry);
+            }
         });
         elements.copyDialogButton.addEventListener("click", copyActivePrompt);
         elements.addButton.addEventListener("click", openAddDialog);

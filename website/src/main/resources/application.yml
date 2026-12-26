@@ -91,6 +91,17 @@ health:
     command: ${HEALTH_COMMAND:}
     port: 5180
 
+local-model-panel:
+  click-start:
+    enabled: true
+    work-dir: ${LOCAL_MODEL_PANEL_HOME:L:/talking/panel}
+    command: ${LOCAL_MODEL_PANEL_COMMAND:python}
+    script: panel.py
+    port: 8199
+    state-path: /api/state
+    startup-timeout-seconds: 30
+    log-to-console: true
+
 website:
   local-services:
     strata-dir: ${STRATA_HOME:F:/model/Strata}
@@ -124,6 +135,8 @@ website:
         url: http://127.0.0.1:8080/api/services/local/aimedia/health
       - name: h3
         url: http://127.0.0.1:8080/api/services/local/h3/health
+      - name: local-model-panel
+        url: http://127.0.0.1:8080/api/services/local-model-panel/health
       - name: personal-agent
         url: http://127.0.0.1:5178/api/health
       - name: lottery

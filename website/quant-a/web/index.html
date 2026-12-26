@@ -10,9 +10,42 @@
 <body>
     <main class="workbench">
         <header class="topbar">
-            <div>
-                <p class="eyebrow">quant-a</p>
-                <h1>多因子量化研究工作台</h1>
+            <svg class="topbar-art" viewBox="0 0 1200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                <g fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round">
+                    <path d="M640 118 C 742 76, 824 26, 918 -8"></path>
+                    <path d="M684 122 C 786 82, 860 34, 982 -10"></path>
+                    <path d="M736 126 C 838 88, 912 46, 1052 6"></path>
+                    <path d="M792 128 C 894 96, 968 60, 1128 22"></path>
+                    <path d="M884 128 C 966 102, 1040 74, 1200 42"></path>
+                    <path d="M948 130 C 1026 110, 1104 92, 1210 76"></path>
+                    <ellipse cx="1036" cy="22" rx="138" ry="52" transform="rotate(-12 1036 22)"></ellipse>
+                    <ellipse cx="1036" cy="22" rx="96" ry="34" transform="rotate(-12 1036 22)"></ellipse>
+                    <ellipse cx="1036" cy="22" rx="52" ry="16" transform="rotate(-12 1036 22)"></ellipse>
+                    <path d="M0 98 H 250 M0 78 H 176 M0 58 H 118"></path>
+                    <circle cx="640" cy="118" r="2.4"></circle>
+                    <circle cx="918" cy="3" r="2.4"></circle>
+                    <circle cx="250" cy="98" r="2.2"></circle>
+                </g>
+            </svg>
+            <div class="brand">
+                <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+                    <rect x="1" y="1" width="46" height="46" rx="11" fill="#0e383e" stroke="rgba(127,216,207,0.55)" stroke-width="1"></rect>
+                    <g fill="none" stroke="#7fd8cf" stroke-linecap="round">
+                        <path d="M11 35 C 16 23, 23 16, 36 12" stroke-width="1.8"></path>
+                        <path d="M11 39 C 18 30, 26 25, 37 19" stroke-width="1.1" opacity="0.55"></path>
+                        <path d="M11 31 C 15 22, 21 17, 33 9" stroke-width="1.1" opacity="0.35"></path>
+                        <path d="M13 13 H 21 M13 17 H 17" stroke-width="1.5" opacity="0.85"></path>
+                        <path d="M29 34 H 36 M32.5 30.5 V 37.5" stroke-width="1.4" opacity="0.6"></path>
+                    </g>
+                    <g fill="#e9f4f2">
+                        <circle cx="11" cy="35" r="1.9"></circle>
+                        <circle cx="36" cy="12" r="1.9"></circle>
+                    </g>
+                </svg>
+                <div class="brand-text">
+                    <p class="eyebrow">quant-a</p>
+                    <h1>多因子量化研究工作台</h1>
+                </div>
             </div>
             <section class="status-strip" aria-label="服务状态">
                 <div class="status-item">
@@ -31,61 +64,41 @@
         </header>
 
         <section class="control-panel" aria-label="研究参数">
-            <label>
-                <span>开始日期</span>
-                <input id="startDate" type="date" value="2024-01-02">
-            </label>
-            <label>
-                <span>结束日期</span>
-                <input id="endDate" type="date" value="2024-03-31">
-            </label>
-            <label>
-                <span>评分日期</span>
-                <input id="scoreDate" type="date">
-            </label>
-            <label>
-                <span>指数池</span>
-                <input id="indexCodes" type="text" value="FULL_MARKET" placeholder="FULL_MARKET, CSI300, CSI500">
-            </label>
-            <label>
-                <span>初始资金</span>
-                <input id="initialCash" type="number" min="10000" step="10000" value="1000000">
-            </label>
+            <div class="field">
+                <label for="startDate">开始日期</label>
+                <input id="startDate" type="date" value="2024-01-02" aria-describedby="startDateError">
+                <p class="field-error" id="startDateError"></p>
+            </div>
+            <div class="field">
+                <label for="endDate">结束日期</label>
+                <input id="endDate" type="date" value="2024-03-31" aria-describedby="endDateError">
+                <p class="field-error" id="endDateError"></p>
+            </div>
+            <div class="field">
+                <label for="scoreDate">评分日期</label>
+                <input id="scoreDate" type="date" aria-describedby="scoreDateError">
+                <p class="field-error" id="scoreDateError"></p>
+            </div>
+            <div class="field">
+                <label for="indexCodes">指数池</label>
+                <input id="indexCodes" type="text" value="FULL_MARKET" placeholder="FULL_MARKET, CSI300, CSI500" aria-describedby="indexCodesError">
+                <p class="field-error" id="indexCodesError"></p>
+            </div>
+            <div class="field">
+                <label for="initialCash">初始资金</label>
+                <input id="initialCash" type="number" min="10000" step="10000" value="1000000" aria-describedby="initialCashError">
+                <p class="field-error" id="initialCashError"></p>
+            </div>
             <div class="actions" aria-label="主要动作">
-                <button id="syncButton" type="button">同步数据</button>
-                <button id="scoreButton" type="button">运行评分</button>
-                <button id="backtestButton" type="button">运行回测</button>
+                <button id="syncButton" class="btn btn-ghost" type="button">同步数据</button>
+                <button id="scoreButton" class="btn btn-secondary" type="button">运行评分</button>
+                <button id="backtestButton" class="btn btn-primary" type="button">运行回测</button>
             </div>
         </section>
 
-        <div id="notice" class="notice" role="status" aria-live="polite">等待操作。</div>
+        <div id="notice" class="notice" role="status" aria-live="polite" data-type="info">等待操作。</div>
 
         <section class="result-grid">
-            <section class="section-block scores-block" aria-labelledby="scoresTitle">
-                <div class="section-heading">
-                    <h2 id="scoresTitle">评分表</h2>
-                    <span id="scoreMeta">尚未运行</span>
-                </div>
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>排名</th>
-                                <th>代码</th>
-                                <th>名称</th>
-                                <th>行业</th>
-                                <th>综合评分</th>
-                            </tr>
-                        </thead>
-                        <tbody id="scoreTableBody">
-                            <tr>
-                                <td colspan="5" class="empty">运行评分后显示股票池排序结果。</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-
             <section class="section-block metrics-block" aria-labelledby="metricsTitle">
                 <div class="section-heading">
                     <h2 id="metricsTitle">回测指标</h2>
@@ -115,14 +128,29 @@
                 </dl>
             </section>
 
-            <section class="section-block disclosure-block" aria-labelledby="riskTitle">
+            <section class="section-block scores-block" aria-labelledby="scoresTitle">
                 <div class="section-heading">
-                    <h2 id="riskTitle">风险/偏差披露</h2>
-                    <span>研究用途</span>
+                    <h2 id="scoresTitle">评分表</h2>
+                    <span id="scoreMeta">尚未运行</span>
                 </div>
-                <ul id="biasList" class="bias-list">
-                    <li>回测结果仅用于验证研究流程，不构成任何投资建议。</li>
-                </ul>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th class="num">排名</th>
+                                <th>代码</th>
+                                <th>名称</th>
+                                <th>行业</th>
+                                <th class="num">综合评分</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scoreTableBody">
+                            <tr>
+                                <td colspan="5" class="empty">运行评分后显示股票池排序结果。</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </section>
 
             <section class="section-block summary-block" aria-labelledby="summaryTitle">
@@ -133,6 +161,16 @@
                 <div id="summaryContent" class="summary-content">
                     <p>运行回测后显示最近 NAV、订单数量和成交状态摘要。</p>
                 </div>
+            </section>
+
+            <section class="section-block disclosure-block" aria-labelledby="riskTitle">
+                <div class="section-heading">
+                    <h2 id="riskTitle">风险/偏差披露</h2>
+                    <span>研究用途</span>
+                </div>
+                <ul id="biasList" class="bias-list">
+                    <li>回测结果仅用于验证研究流程，不构成任何投资建议。</li>
+                </ul>
             </section>
 
             <section class="section-block orders-block" aria-labelledby="ordersTitle">
@@ -148,8 +186,8 @@
                                 <th>执行日</th>
                                 <th>代码</th>
                                 <th>方向</th>
-                                <th>成交数量</th>
-                                <th>成交价格</th>
+                                <th class="num">成交数量</th>
+                                <th class="num">成交价格</th>
                                 <th>状态</th>
                                 <th>拒绝原因</th>
                             </tr>

@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 
 test('mobile home page has no horizontal scroll', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByText('octocat/agent-hub')).toBeVisible()
+  await expect(page.getByTestId('repo-link-agent-hub')).toBeVisible()
   await assertNoHorizontalScroll(page)
 })
 
@@ -20,7 +20,7 @@ test('mobile detail page has no horizontal scroll', async ({ page }) => {
 
 test('mobile buttons do not truncate text', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByText('octocat/agent-hub')).toBeVisible()
+  await expect(page.getByTestId('repo-link-agent-hub')).toBeVisible()
   const overflowed = await page.evaluate(() => {
     const buttons = Array.from(document.querySelectorAll('button'))
     return buttons.filter((b) => b.scrollWidth > b.clientWidth).length
@@ -39,7 +39,7 @@ test('mobile introduction content does not overflow', async ({ page }) => {
 
 test('keyboard can open filters and navigate', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByText('octocat/agent-hub')).toBeVisible()
+  await expect(page.getByTestId('repo-link-agent-hub')).toBeVisible()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')

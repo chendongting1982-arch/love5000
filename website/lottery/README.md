@@ -82,6 +82,14 @@ python scripts/update_daily.py --force-build   # 没有新数据也重建一次
 会重新抓取同一期并依靠去重合并收敛；重复导入相同数据不会新增记录或改变文件内容。
 即使补偿失败，日志也会明确标出失败的文件和原因。
 
+### 抓取网络与代理
+
+官方开奖接口（`www.cwl.gov.cn`、`static.sporttery.cn`）都是国内站点。抓取默认沿用系统代理；
+如果 Windows 系统代理/PAC 失效，`requests` 会抛 `ProxyError`，`_common.get` 会自动切换到
+`trust_env=False` 的直连会话并继续本轮更新，页面日志会提示“系统代理不可用，已切换为直连官方开奖接口”。
+需要固定代理时，在启动 `server.py` 前设置 `LOTTERY_PROXY=http://127.0.0.1:7890`；该变量只影响开奖抓取。
+重试耗尽后的错误会附带异常类型（如 `ProxyError`、`ConnectionError`），便于判断是代理、DNS 还是上游限流。
+
 ## 选号方法回测
 
 在仓库根目录执行 `python -X utf8 website/lottery/scripts/selection_backtest.py`，
@@ -104,7 +112,7 @@ python scripts/update_daily.py --force-build   # 没有新数据也重建一次
 
 `/api/update` 需要请求头 `X-Console: 1` 且同一时间只允许一个任务（并发返回 429）。
 
-选号、接口及增量更新写入测试：`python -X utf8 -m unittest discover -s tests -v`（工作目录为 `website/lottery`）。
+选号、接口、代理回退及增量更新写入测试：`python -X utf8 -m unittest discover -s tests -v`（工作目录为 `website/lottery`）。
 增量更新测试只使用临时目录和 mock，不请求外部开奖接口。
 
 ## 说明

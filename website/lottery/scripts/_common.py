@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import time
 from pathlib import Path
 
@@ -27,6 +28,56 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 )
+
+# 官方开奖站点都是国内站点。Windows 的系统代理（PAC/注册表）失效时，requests 会
+# 把国内请求也发给一个连不上的代理，表现为 ProxyError。这里优先沿用系统代理；
+# 一旦确认代理不可用，就切换到 trust_env=False 的直连会话并记住该选择。
+# 如果确实需要代理，可设置 LOTTERY_PROXY，显式指定代理地址。
+_DIRECT_SESSION = requests.Session()
+_DIRECT_SESSION.trust_env = False
+_DIRECT_ONLY = False
+_EXPLICIT_PROXY = os.environ.get("LOTTERY_PROXY", "").strip()
+
+
+def _request(url, *, params, headers, timeout):
+    """发送一次 GET，系统代理失败时自动回退直连。
+
+    Args:
+        url: 完整地址。
+        params: 查询参数。
+        headers: 已合并默认 User-Agent 的请求头。
+        timeout: 单次请求超时秒数。
+
+    Returns:
+        `requests.Response`；是否 2xx 由调用方校验。
+
+    Raises:
+        requests.RequestException: 直连或显式代理仍然失败时原样抛出，交给
+            `get` 的重试循环处理。
+    """
+    global _DIRECT_ONLY
+    if _EXPLICIT_PROXY:
+        proxies = {"http": _EXPLICIT_PROXY, "https": _EXPLICIT_PROXY}
+        return _DIRECT_SESSION.get(
+            url, params=params, headers=headers, timeout=timeout, proxies=proxies
+        )
+    if _DIRECT_ONLY:
+        return _DIRECT_SESSION.get(
+            url, params=params, headers=headers, timeout=timeout
+        )
+    try:
+        return requests.get(
+            url,
+            params=params,
+            headers=headers,
+            timeout=timeout,
+        )
+    except requests.exceptions.ProxyError:
+        _DIRECT_ONLY = True
+        print("系统代理不可用，已切换为直连官方开奖接口")
+        return _DIRECT_SESSION.get(
+            url, params=params, headers=headers, timeout=timeout
+        )
 
 
 def get(url, *, params=None, headers=None, timeout=30, retries=5):
@@ -55,7 +106,7 @@ def get(url, *, params=None, headers=None, timeout=30, retries=5):
     last_error = None
     for attempt in range(retries):
         try:
-            response = requests.get(
+            response = _request(
                 url,
                 params=params,
                 headers=merged_headers,
@@ -67,7 +118,8 @@ def get(url, *, params=None, headers=None, timeout=30, retries=5):
             last_error = exc
             if attempt + 1 < retries:
                 time.sleep(1.0 * (attempt + 1))
-    raise RuntimeError(f"request failed: {url}") from last_error
+    reason = type(last_error).__name__ if last_error is not None else "unknown"
+    raise RuntimeError(f"request failed: {url} ({reason})") from last_error
 
 
 def get_json(url, *, params=None, headers=None, timeout=30, retries=5):

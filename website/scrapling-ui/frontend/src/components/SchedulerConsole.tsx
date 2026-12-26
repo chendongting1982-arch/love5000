@@ -200,7 +200,7 @@ export const SchedulerConsole: React.FC<SchedulerConsoleProps> = ({ sessionId, u
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        background: '#0a0d16'
+        background: 'var(--bg-deep)'
       }}>
         <span style={{ fontSize: '13px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
           <Calendar size={14} color="var(--accent-primary)" />
@@ -221,7 +221,7 @@ export const SchedulerConsole: React.FC<SchedulerConsoleProps> = ({ sessionId, u
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {showAddForm ? (
-          <form onSubmit={handleSaveJob} style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: '#0a0d16', padding: '16px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
+          <form onSubmit={handleSaveJob} style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--bg-deep)', padding: '16px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-light)' }}>
             <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--accent-primary)' }}>
               {editingJob ? '编辑定时任务' : '定时运行当前配方'}
             </h4>
@@ -239,7 +239,7 @@ export const SchedulerConsole: React.FC<SchedulerConsoleProps> = ({ sessionId, u
                   border: '1px solid var(--border-light)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '6px 10px',
-                  color: '#fff',
+                  color: 'var(--text-primary)',
                   fontSize: '12px'
                 }}
               />
@@ -262,7 +262,7 @@ export const SchedulerConsole: React.FC<SchedulerConsoleProps> = ({ sessionId, u
                     border: `1px solid ${cronExpression && !cronValidation.valid ? 'var(--accent-error)' : 'var(--border-light)'}`,
                     borderRadius: 'var(--radius-sm)',
                     padding: '6px 10px',
-                    color: '#fff',
+                    color: 'var(--text-primary)',
                     fontSize: '12px',
                     fontFamily: 'var(--font-mono)',
                     width: '100%',
@@ -298,7 +298,7 @@ export const SchedulerConsole: React.FC<SchedulerConsoleProps> = ({ sessionId, u
                   border: '1px solid var(--border-light)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '6px 10px',
-                  color: '#fff',
+                  color: 'var(--text-primary)',
                   fontSize: '12px'
                 }}
               />
@@ -337,7 +337,7 @@ export const SchedulerConsole: React.FC<SchedulerConsoleProps> = ({ sessionId, u
               <div
                 key={job.id}
                 style={{
-                  background: '#0a0d16',
+                  background: 'var(--bg-deep)',
                   border: '1px solid var(--border-light)',
                   borderRadius: 'var(--radius-lg)',
                   padding: '12px 14px',
@@ -376,7 +376,7 @@ export const SchedulerConsole: React.FC<SchedulerConsoleProps> = ({ sessionId, u
                 </div>
 
                 {job.webhook_url && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', background: 'rgba(236,72,153,0.06)', padding: '4px 8px', borderRadius: '4px', border: '1px solid rgba(236,72,153,0.1)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', background: 'rgba(56,189,248,0.07)', padding: '4px 8px', borderRadius: '4px', border: '1px solid rgba(56,189,248,0.18)' }}>
                     <Globe size={11} color="var(--accent-secondary)" />
                     <span style={{ color: 'var(--text-secondary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', flex: 1 }}>
                       {job.webhook_url}

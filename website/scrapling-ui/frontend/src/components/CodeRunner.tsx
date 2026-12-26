@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Copy, Check, Terminal, Loader } from 'lucide-react';
+import { Play, Copy, Check, Terminal, Loader, Wrench } from 'lucide-react';
 
 interface CodeRunnerProps {
   code: string;
@@ -788,22 +788,30 @@ const highlightPython = (code: string) => {
     return `___STRING_PLACEHOLDER_${strings.length - 1}___`;
   });
 
+  const numbers: string[] = [];
+  html = html.replace(/\b(\d+)\b/g, (match) => {
+    numbers.push(match);
+    return `___NUMBER_PLACEHOLDER_${numbers.length - 1}___`;
+  });
+
   const keywords = /\b(def|class|import|from|async|await|return|if|else|elif|for|in|try|except|print|pass|with|as|zip|yield|None|True|False|self)\b/g;
-  html = html.replace(keywords, '<span style="color: #ff79c6; font-weight: 600;">$1</span>');
+  html = html.replace(keywords, '<span style="color: #7dd3fc; font-weight: 600;">$1</span>');
 
   const functions = /\b(StealthyFetcher|AsyncStealthyFetcher|fetch|css|get_all|get|zip|print|run_scraper|perform_actions|len|range|evaluate|click|fill|wait_for_load_state|wait_for_timeout|go_back|go_forward|reload)\b/g;
-  html = html.replace(functions, '<span style="color: #8be9fd;">$1</span>');
+  html = html.replace(functions, '<span style="color: #38bdf8;">$1</span>');
 
-  html = html.replace(/\.([a-zA-Z_][a-zA-Z0-9_]*)/g, '.<span style="color: #50fa7b;">$1</span>');
-
-  html = html.replace(/\b(\d+)\b/g, '<span style="color: #bd93f9;">$1</span>');
+  html = html.replace(/\.([a-zA-Z_][a-zA-Z0-9_]*)/g, '.<span style="color: #93c5fd;">$1</span>');
 
   strings.forEach((str, index) => {
-    html = html.replace(`___STRING_PLACEHOLDER_${index}___`, `<span style="color: #f1fa8c;">${str}</span>`);
+    html = html.replace(`___STRING_PLACEHOLDER_${index}___`, `<span style="color: #a7f3d0;">${str}</span>`);
   });
 
   comments.forEach((comment, index) => {
-    html = html.replace(`___COMMENT_PLACEHOLDER_${index}___`, `<span style="color: #6272a4; font-style: italic;">${comment}</span>`);
+    html = html.replace(`___COMMENT_PLACEHOLDER_${index}___`, `<span style="color: #6f8298; font-style: italic;">${comment}</span>`);
+  });
+
+  numbers.forEach((number, index) => {
+    html = html.replace(`___NUMBER_PLACEHOLDER_${index}___`, `<span style="color: #fcd34d;">${number}</span>`);
   });
 
   return html;
@@ -914,14 +922,14 @@ export const CodeRunner: React.FC<CodeRunnerProps> = ({
         const updatedCode = editableCode.replaceAll(brokenSelector, data.healed_selector);
         setEditableCode(updatedCode);
         setConsoleOutput(
-          prev => prev + `\n\n🤖 AI 已修复选择器！\n  原始: "${brokenSelector}"\n  修复后: "${data.healed_selector}"\n\n再次点击“运行配方”重试。\n`
+          prev => prev + `\n\nAI 已修复选择器。\n  原始: "${brokenSelector}"\n  修复后: "${data.healed_selector}"\n\n再次点击“运行配方”重试。\n`
         );
         setHealableError(null);
       } else {
-        setConsoleOutput(prev => prev + `\n\n❌ AI 无法为 "${brokenSelector}" 确定修复方案。\n`);
+        setConsoleOutput(prev => prev + `\n\nAI 无法为 "${brokenSelector}" 确定修复方案。\n`);
       }
     } catch (e) {
-      setConsoleOutput(prev => prev + `\n\n❌ AI 修复失败: ${e instanceof Error ? e.message : '未知错误'}\n`);
+      setConsoleOutput(prev => prev + `\n\nAI 修复失败: ${e instanceof Error ? e.message : '未知错误'}\n`);
     } finally {
       setIsHealing(false);
     }
@@ -930,7 +938,7 @@ export const CodeRunner: React.FC<CodeRunnerProps> = ({
   const handleRun = async () => {
     if (!editableCode || isRunning) return;
     setIsRunning(true);
-    setConsoleOutput('🚀 正在活动页面上执行 Python Scrapling 脚本...\n');
+    setConsoleOutput('正在活动页面上执行 Python Scrapling 脚本...\n');
     setExitCode(null);
     setHealableError(null);
     
@@ -956,7 +964,7 @@ export const CodeRunner: React.FC<CodeRunnerProps> = ({
         out += data.stdout;
       }
       if (data.stderr) {
-        out += (out ? '\n' : '') + '⚠️ 错误/警告日志:\n' + data.stderr;
+        out += (out ? '\n' : '') + '错误/警告日志:\n' + data.stderr;
       }
       if (!data.stdout && !data.stderr) {
         out = '脚本已执行但无输出（stdout/stderr 为空）。';
@@ -973,7 +981,7 @@ export const CodeRunner: React.FC<CodeRunnerProps> = ({
       }
     } catch (e) {
       const errorMsg = e instanceof Error ? e.message : '未知执行错误';
-      setConsoleOutput(`❌ 执行失败:\n${errorMsg}`);
+      setConsoleOutput(`执行失败:\n${errorMsg}`);
       setExitCode(-1);
       const parsed = extractSelectorFromError(errorMsg);
       if (parsed) {
@@ -985,40 +993,15 @@ export const CodeRunner: React.FC<CodeRunnerProps> = ({
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      height: '100%',
-      backgroundColor: 'var(--bg-panel)',
-      borderTop: '1px solid var(--border-light)',
-      overflow: 'hidden'
-    }}>
-      {/* Code Runner Header */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '8px 16px',
-        backgroundColor: 'rgba(0,0,0,0.2)',
-        borderBottom: '1px solid var(--border-light)',
-        height: '44px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Terminal size={14} color="var(--accent-secondary)" />
-          <span style={{ fontSize: '13px', fontWeight: 600 }}>导出器:</span>
+    <div className="code-runner">
+      <div className="code-runner-header">
+        <div className="code-runner-title">
+          <Terminal size={14} aria-hidden="true" />
+          <label htmlFor="framework-select">导出器</label>
           <select
+            id="framework-select"
             value={selectedFramework}
             onChange={(e) => setSelectedFramework(e.target.value as any)}
-            style={{
-              background: 'var(--bg-main)',
-              border: '1px solid var(--border-light)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '2px 8px',
-              color: 'var(--text-primary)',
-              fontSize: '12px',
-              outline: 'none',
-              cursor: 'pointer'
-            }}
           >
             <option value="scrapling_sync">Scrapling (Sync)</option>
             <option value="scrapling_async">Scrapling (Async)</option>
@@ -1027,47 +1010,40 @@ export const CodeRunner: React.FC<CodeRunnerProps> = ({
           </select>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div className="code-runner-actions">
           <button
+            type="button"
             className="btn btn-secondary"
             onClick={handleCopy}
-            style={{ height: '28px', padding: '0 10px', fontSize: '11px', gap: '4px' }}
             disabled={!editableCode}
           >
             {copied ? (
               <>
-                <Check size={11} color="var(--accent-secondary)" />
+                <Check size={11} color="var(--accent-primary)" aria-hidden="true" />
                 已复制
               </>
             ) : (
               <>
-                <Copy size={11} />
+                <Copy size={11} aria-hidden="true" />
                 复制
               </>
             )}
           </button>
-          
+
           <button
+            type="button"
             className="btn btn-primary"
             onClick={handleRun}
-            style={{ 
-              height: '28px', 
-              padding: '0 12px', 
-              fontSize: '11px', 
-              gap: '4px',
-              background: 'linear-gradient(135deg, var(--accent-secondary), #0891b2)',
-              boxShadow: '0 2px 6px rgba(6, 182, 212, 0.2)'
-            }}
             disabled={!editableCode || isRunning}
           >
             {isRunning ? (
               <>
-                <Loader size={12} className="loader" />
+                <Loader size={12} className="loader" aria-hidden="true" />
                 运行中...
               </>
             ) : (
               <>
-                <Play size={11} fill="white" />
+                <Play size={11} fill="currentColor" aria-hidden="true" />
                 运行配方
               </>
             )}
@@ -1075,274 +1051,135 @@ export const CodeRunner: React.FC<CodeRunnerProps> = ({
         </div>
       </div>
 
-      {/* Grid Layout Split: Textarea Editor on Left, Terminal on Right */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', flex: 1, overflow: 'hidden' }}>
-        {/* Left Side: Textarea Editor with Syntax Highlighting */}
-        <div style={{
-          display: 'flex',
-          height: '100%',
-          background: '#060910',
-          position: 'relative',
-          overflow: 'hidden'
-        }}>
+      {/* 左侧脚本编辑器，右侧控制台 / 抓取数据；窄屏上下堆叠 */}
+      <div className="code-runner-grid">
+        <div className="code-editor">
+          <label className="sr-only" htmlFor="code-editor-textarea">Python 脚本</label>
           <textarea
+            id="code-editor-textarea"
             ref={textareaRef}
+            className="code-textarea"
             value={editableCode}
             onChange={(e) => { setEditableCode(e.target.value); setHealableError(null); }}
             onScroll={handleScroll}
             spellCheck={false}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: '100%',
-              background: 'transparent',
-              color: 'transparent',
-              caretColor: '#f8f8f2',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '12.5px',
-              lineHeight: '1.5',
-              padding: '16px 16px 60px 16px',
-              border: 'none',
-              outline: 'none',
-              resize: 'none',
-              zIndex: 2,
-              overflowY: 'auto',
-              whiteSpace: 'pre',
-              wordWrap: 'normal'
-            }}
             placeholder="在此编写或编辑 Python 代码..."
           />
           <pre
             ref={preRef}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: '100%',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '12.5px',
-              lineHeight: '1.5',
-              padding: '16px 16px 60px 16px',
-              margin: 0,
-              border: 'none',
-              whiteSpace: 'pre',
-              wordWrap: 'normal',
-              overflow: 'hidden',
-              zIndex: 1,
-              background: 'transparent',
-              pointerEvents: 'none',
-              color: '#e2e8f0',
-              textAlign: 'left'
-            }}
+            className="code-highlight"
+            aria-hidden="true"
             dangerouslySetInnerHTML={{ __html: highlightPython(editableCode) }}
           />
         </div>
 
-        {/* Right Side: Terminal / Scraped Data Tabs */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          background: '#020408',
-          overflow: 'hidden'
-        }}>
-          {/* Console/Scraped Data Subheader */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'rgba(255,255,255,0.01)',
-            borderBottom: '1px solid var(--border-light)',
-            height: '28px',
-            padding: '0 8px'
-          }}>
-            <div style={{ display: 'flex', gap: '8px' }}>
+        <div className="code-console">
+          <div className="code-console-header">
+            <div className="console-tabs" role="group" aria-label="代码执行输出">
               <button
+                type="button"
+                className={`console-tab ${consoleTab === 'console' ? 'is-active' : ''}`}
+                aria-pressed={consoleTab === 'console'}
                 onClick={() => setConsoleTab('console')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: consoleTab === 'console' ? 'var(--accent-secondary)' : 'var(--text-muted)',
-                  fontSize: '10px',
-                  fontWeight: 600,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                  cursor: 'pointer',
-                  padding: '4px 8px',
-                  borderBottom: consoleTab === 'console' ? '2px solid var(--accent-secondary)' : 'none'
-                }}
               >
                 执行控制台
               </button>
               <button
+                type="button"
+                className={`console-tab ${consoleTab === 'data' ? 'is-active' : ''}`}
+                aria-pressed={consoleTab === 'data'}
                 onClick={() => setConsoleTab('data')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: consoleTab === 'data' ? 'var(--accent-secondary)' : 'var(--text-muted)',
-                  fontSize: '10px',
-                  fontWeight: 600,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                  cursor: 'pointer',
-                  padding: '4px 8px',
-                  borderBottom: consoleTab === 'data' ? '2px solid var(--accent-secondary)' : 'none'
-                }}
               >
                 抓取数据 ({scrapedData.length})
               </button>
             </div>
             {consoleTab === 'console' && exitCode !== null && (
-              <span style={{ 
-                fontSize: '10px', 
-                color: exitCode === 0 ? '#10b981' : '#ef4444',
-                fontWeight: 600 
-              }}>
+              <span className={`console-meta ${exitCode === 0 ? 'is-ok' : 'is-error'}`}>
                 进程已退出，退出码 {exitCode}
               </span>
             )}
             {consoleTab === 'console' && healableError && (
               <button
+                type="button"
+                className="heal-btn"
                 onClick={() => handleHealSelector(healableError.selector, healableError.actionType)}
                 disabled={isHealing}
-                style={{
-                  background: 'rgba(236, 72, 153, 0.1)',
-                  border: '1px solid rgba(236, 72, 153, 0.3)',
-                  borderRadius: 'var(--radius-sm)',
-                  color: 'var(--accent-secondary)',
-                  fontSize: '10px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  padding: '2px 8px',
-                  height: '20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-                title="使用 DeepSeek AI 修复失效的选择器"
+                title="使用 AI 修复失效的选择器"
               >
-                {isHealing ? '⏳ 修复中...' : '🤖 修复选择器'}
+                <Wrench size={11} aria-hidden="true" />
+                {isHealing ? '修复中...' : '修复选择器'}
               </button>
             )}
           </div>
-          
+
           {consoleTab === 'console' ? (
-            /* Console Text Area */
-            <div style={{
-              flex: 1,
-              padding: '12px 12px 60px 12px',
-              overflowY: 'auto',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              color: '#10b981',
-              lineHeight: '1.6',
-              whiteSpace: 'pre-wrap',
-              textAlign: 'left'
-            }}>
+            <div className="console-output" role="log" aria-live="polite">
               {consoleOutput}
             </div>
           ) : (
-            /* Scraped Data Preview Grid */
-            <div style={{
-              flex: 1,
-              padding: '12px 12px 60px 12px',
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column'
-            }}>
+            <div className="data-panel">
               {scrapedData.length === 0 ? (
-                <div style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  height: '100%',
-                  color: 'var(--text-muted)',
-                  fontSize: '12px',
-                  textAlign: 'center',
-                  padding: '24px'
-                }}>
-                  <p style={{ marginBottom: '8px', color: 'var(--text-secondary)' }}>尚未抓取到列表数据。</p>
-                  <p style={{ fontSize: '11px' }}>在画布右键菜单中使用“提取列表列”，可将同类兄弟元素提取为结构化表格。</p>
+                <div className="data-panel-empty">
+                  <strong>尚未抓取到列表数据</strong>
+                  <p>在画布中点击元素后使用“提取列表列”，可将同类兄弟元素提取为结构化表格。</p>
                 </div>
               ) : (
                 <>
-                <div style={{ display: 'flex', gap: '6px', padding: '8px 0', borderBottom: '1px solid var(--border-light)', marginBottom: '8px' }}>
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      const csv = [Object.keys(scrapedData[0]).join(',')];
-                      scrapedData.forEach(row => {
-                        csv.push(Object.values(row).map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
-                      });
-                      const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `scraped_data_${new Date().toISOString().slice(0, 10)}.csv`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    style={{ height: '24px', padding: '0 8px', fontSize: '10px', gap: '4px' }}
-                  >
-                    导出 CSV
-                  </button>
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      const blob = new Blob([JSON.stringify(scrapedData, null, 2)], { type: 'application/json' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `scraped_data_${new Date().toISOString().slice(0, 10)}.json`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    style={{ height: '24px', padding: '0 8px', fontSize: '10px', gap: '4px' }}
-                  >
-                    导出 JSON
-                  </button>
-                </div>
-                <table style={{
-                  width: '100%',
-                  borderCollapse: 'collapse',
-                  fontSize: '11.5px',
-                  color: 'var(--text-primary)',
-                  textAlign: 'left'
-                }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                      {Object.keys(scrapedData[0]).map((key) => (
-                        <th key={key} style={{ padding: '8px', color: 'var(--accent-secondary)', fontWeight: 600 }}>
-                          {key}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {scrapedData.map((row, idx) => (
-                      <tr key={idx} style={{ 
-                        borderBottom: '1px solid rgba(255,255,255,0.05)',
-                        backgroundColor: idx % 2 === 0 ? 'rgba(255,255,255,0.01)' : 'transparent'
-                      }}>
+                  <div className="data-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        const csv = [Object.keys(scrapedData[0]).join(',')];
+                        scrapedData.forEach(row => {
+                          csv.push(Object.values(row).map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+                        });
+                        const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `scraped_data_${new Date().toISOString().slice(0, 10)}.csv`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                    >
+                      导出 CSV
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        const blob = new Blob([JSON.stringify(scrapedData, null, 2)], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `scraped_data_${new Date().toISOString().slice(0, 10)}.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                    >
+                      导出 JSON
+                    </button>
+                  </div>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
                         {Object.keys(scrapedData[0]).map((key) => (
-                          <td key={key} style={{ 
-                            padding: '8px', 
-                            color: 'var(--text-secondary)',
-                            fontFamily: 'var(--font-mono)',
-                            wordBreak: 'break-all',
-                            maxWidth: '200px'
-                          }}>
-                            {row[key]}
-                          </td>
+                          <th key={key}>{key}</th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
+                    </thead>
+                    <tbody>
+                      {scrapedData.map((row, idx) => (
+                        <tr key={idx}>
+                          {Object.keys(scrapedData[0]).map((key) => (
+                            <td key={key}>{row[key]}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
               )}
             </div>
           )}

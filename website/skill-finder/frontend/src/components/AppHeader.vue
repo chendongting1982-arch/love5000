@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Moon, Search, Sun } from 'lucide-vue-next'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { usePreferencesStore } from '@/stores/preferences'
@@ -14,6 +14,17 @@ const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const scrolled = ref(false)
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(
+  () => route.query.q,
+  (value) => {
+    if (searchTimer) {
+      clearTimeout(searchTimer)
+      searchTimer = null
+    }
+    searchText.value = typeof value === 'string' ? value : ''
+  },
+)
 
 function toggleTheme() {
   preferences.setTheme(isDark.value ? 'light' : 'dark')
@@ -37,7 +48,7 @@ function onSearchInput() {
 }
 
 function onScroll() {
-  scrolled.value = window.scrollY > 24
+  scrolled.value = window.scrollY > 8
 }
 
 onMounted(() => {
@@ -55,7 +66,9 @@ onUnmounted(() => {
   <header class="site-nav" :class="{ 'is-scrolled': scrolled }">
     <div class="site-nav-inner">
       <RouterLink to="/" class="brand" aria-label="Skill Finder 首页">
-        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-glyph" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i>
+        </span>
         <span class="brand-name">Skill Finder</span>
       </RouterLink>
 
@@ -97,32 +110,29 @@ onUnmounted(() => {
 
 <style scoped>
 .site-nav {
-  position: fixed;
-  top: 14px;
-  left: 50%;
+  position: sticky;
+  top: 0;
   z-index: 60;
-  width: min(1200px, calc(100% - 24px));
-  transform: translateX(-50%);
+  width: 100%;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-header);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.site-nav.is-scrolled {
+  border-bottom-color: var(--color-border-strong);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
 }
 
 .site-nav-inner {
   display: flex;
   align-items: center;
   gap: 18px;
+  width: min(1240px, calc(100% - 48px));
   min-height: 60px;
-  padding: 0 12px 0 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
-  background: var(--surface-glass);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  transition: background 320ms ease, border-color 320ms ease, box-shadow 320ms ease;
-}
-
-.site-nav.is-scrolled .site-nav-inner {
-  border-color: var(--color-border-strong);
-  background: var(--color-header);
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.34);
+  margin: 0 auto;
 }
 
 .brand {
@@ -131,57 +141,97 @@ onUnmounted(() => {
   gap: 10px;
   flex: 0 0 auto;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: -0.01em;
+  color: var(--color-text-primary);
 }
 
-.brand-mark {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
+.brand-glyph {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 16px;
+}
+
+.brand-glyph i {
+  display: block;
+  width: 2px;
+  border-radius: 1px;
   background: var(--color-accent);
-  box-shadow: 0 0 16px var(--color-glow);
+}
+
+.brand-glyph i:nth-child(1) {
+  height: 5px;
+}
+
+.brand-glyph i:nth-child(2) {
+  height: 10px;
+}
+
+.brand-glyph i:nth-child(3) {
+  height: 16px;
+}
+
+.brand-glyph i:nth-child(4) {
+  height: 12px;
+}
+
+.brand-glyph i:nth-child(5) {
+  height: 7px;
 }
 
 .primary-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  flex: 0 0 auto;
 }
 
 .nav-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 38px;
-  padding: 0 16px;
-  border-radius: var(--radius-button);
+  padding: 0 12px;
+  border-radius: 8px;
   color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 600;
-  transition: color 200ms ease, background 200ms ease;
+  white-space: nowrap;
+  transition: color 160ms ease, background 160ms ease;
 }
 
 .nav-link:hover {
   color: var(--color-text-primary);
-  background: var(--surface-glass-strong);
+  background: var(--surface-glass);
 }
 
 .nav-link.router-link-active {
   color: var(--color-text-primary);
-  background: var(--surface-glass-strong);
+}
+
+.nav-link.router-link-active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
 }
 
 .search-box {
   position: relative;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 380px;
+  max-width: 320px;
   margin-left: auto;
 }
 
 .search-icon {
   position: absolute;
-  left: 14px;
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--color-text-muted);
@@ -190,24 +240,37 @@ onUnmounted(() => {
 
 .search-input {
   width: 100%;
-  min-height: 40px;
-  padding: 0 16px 0 38px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-button);
-  background: var(--surface-glass-strong);
+  min-height: 38px;
+  padding: 0 12px 0 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--surface-glass);
   color: var(--color-text-primary);
   font-size: 13px;
-  transition: border-color 220ms ease, background 220ms ease;
+  transition: border-color 160ms ease, background 160ms ease;
 }
 
 .search-input::placeholder {
   color: var(--color-text-muted);
 }
 
+.search-input:hover {
+  border-color: var(--color-border-strong);
+}
+
 .search-input:focus {
   outline: none;
   border-color: var(--color-accent);
-  background: var(--surface-glass);
+  background: var(--color-canvas);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.model-picker {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 200px;
 }
 
 .theme-toggle {
@@ -215,64 +278,82 @@ onUnmounted(() => {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border: 1px solid var(--color-border);
-  border-radius: 50%;
+  border-radius: 9px;
   background: transparent;
   color: var(--color-text-primary);
-  transition: border-color 200ms ease, background 200ms ease, transform 200ms ease;
+  transition: border-color 160ms ease, background 160ms ease;
 }
 
 .theme-toggle:hover {
   border-color: var(--color-accent);
-  transform: rotate(12deg);
+  background: var(--surface-glass);
 }
 
 @media (max-width: 860px) {
   .site-nav {
-    top: 10px;
+    position: relative;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .site-nav-inner {
     flex-wrap: wrap;
-    padding: 10px 12px;
-    gap: 10px;
-    border-radius: 26px;
+    row-gap: 10px;
+    column-gap: 10px;
+    width: calc(100% - 32px);
+    padding: 12px 0;
   }
 
   .brand {
     order: 1;
   }
 
-  .theme-toggle {
+  .model-picker {
     order: 2;
+    flex: 0 1 auto;
+    max-width: min(48vw, 190px);
     margin-left: auto;
   }
 
-  .primary-nav {
+  .theme-toggle {
     order: 3;
-    width: 100%;
-  }
-
-  .nav-link {
-    flex: 1;
-    justify-content: center;
   }
 
   .search-box {
     order: 4;
-    flex: 1 1 110px;
-    min-width: 0;
+    flex: 1 1 100%;
     max-width: none;
     margin-left: 0;
   }
 
-  .model-picker {
-    order: 4;
-    flex: 0 1 155px;
-    min-width: 0;
-    max-width: 48%;
+  .primary-nav {
+    order: 5;
+    flex: 1 1 100%;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--surface-glass);
+  }
+
+  .nav-link {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 6px;
+    font-size: 12.5px;
+  }
+
+  .nav-link.router-link-active {
+    background: var(--color-accent-emphasis);
+    color: var(--color-accent-ink);
+  }
+
+  .nav-link.router-link-active::after {
+    display: none;
   }
 }
 </style>

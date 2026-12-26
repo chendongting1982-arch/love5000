@@ -110,6 +110,13 @@ const MOCK_DETAIL = {
 }
 
 export async function mockApi(page: Page): Promise<void> {
+  await page.route('**/api/models*', async (route) => {
+    await route.fulfill({
+      status: 503,
+      json: { success: false, message: '离线测试未连接模型入口' },
+    })
+  })
+
   await page.route('**/api/v1/repositories?*', async (route) => {
     const url = new URL(route.request().url())
     const q = url.searchParams.get('q')

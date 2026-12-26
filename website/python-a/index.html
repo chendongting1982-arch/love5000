@@ -9,48 +9,65 @@
     />
     <title>A 股自选股 AI 研究台</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./styles.css?v=20260608" />
-  <script src="model-picker.js?v=2" defer></script>
-</head>
+    <link rel="stylesheet" href="./styles.css?v=20261215" />
+    <script src="model-picker.js?v=2" defer></script>
+  </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <div class="brand">
-          <div class="brand-mark">研</div>
-          <div>
+          <div class="brand-mark" aria-hidden="true">研</div>
+          <div class="brand-copy">
             <h1>A 股自选股 AI 研究台</h1>
             <p>少量自选股 · 每股复盘 · Obsidian 长期记忆</p>
           </div>
         </div>
-        <div class="market-strip" aria-label="大盘基本信息">
-          <div>
+        <nav class="main-tabs" aria-label="工作台视图">
+          <button class="main-tab active" data-view="research" type="button" aria-pressed="true">股票研究</button>
+          <button class="main-tab" data-view="trading" type="button" aria-pressed="false">交易复盘</button>
+        </nav>
+        <div class="model-slot">
+          <div data-model-picker data-model-scope="python-a" data-model-theme="stock"></div>
+        </div>
+        <div class="market-strip" aria-label="自选股行情概览">
+          <div class="market-cell market-status-cell">
             <span>自选股数据</span>
-            <strong id="sourceStatus">正在连接真实行情</strong>
+            <strong id="sourceStatus">正在连接行情</strong>
           </div>
-          <div>
+          <div class="market-cell">
             <span>上涨 / 下跌</span>
             <strong id="marketBreadth">-- / --</strong>
           </div>
-          <div>
+          <div class="market-cell">
             <span>平均换手</span>
             <strong id="avgTurnover">--</strong>
           </div>
-          <button id="refreshBtn" class="primary-button" type="button">刷新数据</button>
+          <button id="refreshBtn" class="primary-button refresh-button" type="button">刷新数据</button>
         </div>
-        <nav class="main-tabs" aria-label="工作台视图">
-          <button class="main-tab active" data-view="research" type="button">股票研究</button>
-          <button class="main-tab" data-view="trading" type="button">交易复盘</button>
-        </nav>
-        <div data-model-picker data-model-scope="python-a" data-model-theme="stock"></div>
       </header>
 
+      <nav class="mobile-jump" aria-label="页面快捷跳转">
+        <a href="#watchPanel">自选</a>
+        <a href="#selectedHeader">行情</a>
+        <a href="#analysisGrid">指标</a>
+        <a href="#stockResearchSection">研究</a>
+        <a href="#reviewPanel">分析</a>
+      </nav>
+
       <main id="researchView" class="workspace view-panel active">
-        <aside class="watch-panel panel">
+        <aside id="watchPanel" class="watch-panel panel">
           <div class="panel-head">
             <div>
               <h2>我的自选股</h2>
               <p>只维护真正需要跟踪的股票</p>
             </div>
+            <button
+              id="toggleAddStockBtn"
+              class="toggle-add-button"
+              type="button"
+              aria-expanded="true"
+              aria-controls="addStockForm"
+            >收起添加</button>
           </div>
 
           <form id="addStockForm" class="add-stock-form">
@@ -82,17 +99,19 @@
           </form>
 
           <div class="watch-tabs" role="tablist" aria-label="自选股分组">
-            <button class="watch-tab active" data-filter="全部" type="button">全部</button>
-            <button class="watch-tab" data-filter="持仓股" type="button">持仓</button>
-            <button class="watch-tab" data-filter="买入候选" type="button">候选</button>
-            <button class="watch-tab" data-filter="风险观察" type="button">风险</button>
+            <button class="watch-tab active" data-filter="全部" type="button" role="tab" aria-selected="true" tabindex="0">全部</button>
+            <button class="watch-tab" data-filter="核心自选" type="button" role="tab" aria-selected="false" tabindex="-1">核心</button>
+            <button class="watch-tab" data-filter="持仓股" type="button" role="tab" aria-selected="false" tabindex="-1">持仓</button>
+            <button class="watch-tab" data-filter="买入候选" type="button" role="tab" aria-selected="false" tabindex="-1">候选</button>
+            <button class="watch-tab" data-filter="风险观察" type="button" role="tab" aria-selected="false" tabindex="-1">风险</button>
+            <button class="watch-tab" data-filter="失败案例" type="button" role="tab" aria-selected="false" tabindex="-1">失败</button>
           </div>
 
           <div id="selfStockList" class="stock-list" aria-live="polite"></div>
         </aside>
 
-        <section class="research-panel panel">
-          <div class="selected-header">
+        <section class="research-panel panel" aria-label="个股行情与研究">
+          <div id="selectedHeader" class="selected-header">
             <div>
               <div class="stock-title-row">
                 <h2 id="selectedName">等待加载</h2>
@@ -101,10 +120,10 @@
               </div>
               <p id="stockNote">从自选股清单中选择一只股票，查看实时数据和历史复盘入口。</p>
             </div>
-            <button id="deleteStockBtn" class="danger-button" type="button">移出自选</button>
+            <button id="deleteStockBtn" class="danger-button" type="button" disabled>移出自选</button>
           </div>
 
-          <div class="quote-board">
+          <div id="quoteBoard" class="quote-board">
             <div class="price-card">
               <span>最新价</span>
               <strong id="latestPrice">--</strong>
@@ -116,7 +135,7 @@
             </div>
             <div>
               <span>最高 / 最低</span>
-              <strong><span id="quoteHigh">--</span> / <span id="quoteLow">--</span></strong>
+              <strong class="quote-range"><span id="quoteHigh">--</span><span class="range-mark">/</span><span id="quoteLow">--</span></strong>
             </div>
             <div>
               <span>昨收</span>
@@ -132,7 +151,7 @@
             </div>
           </div>
 
-          <div class="analysis-grid">
+          <div id="analysisGrid" class="analysis-grid">
             <section class="chart-card">
               <div class="section-title">
                 <h3>技术结构</h3>
@@ -143,7 +162,13 @@
                 <span>MA10 <strong id="ma10Value">--</strong></span>
                 <span>MA30 <strong id="ma30Value">--</strong></span>
               </div>
-              <svg id="maChart" viewBox="0 0 720 260" preserveAspectRatio="none"></svg>
+              <div class="chart-frame">
+                <svg id="maChart" viewBox="0 0 720 260" preserveAspectRatio="none" role="img" aria-label="均线走势图"></svg>
+                <div id="maChartEmpty" class="chart-empty" role="status" aria-live="polite">
+                  <span class="chart-empty-rule" aria-hidden="true"></span>
+                  <p id="maChartEmptyText">选择股票后显示均线走势</p>
+                </div>
+              </div>
             </section>
 
             <section class="factor-card">
@@ -161,7 +186,7 @@
             </section>
           </div>
 
-          <section class="stock-research-section" aria-labelledby="stockResearchTitle">
+          <section id="stockResearchSection" class="stock-research-section" aria-labelledby="stockResearchTitle">
             <div class="section-title research-section-head">
               <div>
                 <h3 id="stockResearchTitle">单股深度研究</h3>
@@ -171,36 +196,42 @@
             </div>
             <div class="research-tabs" role="tablist" aria-label="单股研究数据">
               <button
+                id="researchTabOverview"
                 class="research-tab active"
                 type="button"
                 role="tab"
                 aria-selected="true"
                 aria-controls="researchOverviewPanel"
+                tabindex="0"
                 data-research-tab="overview"
               >概览</button>
               <button
+                id="researchTabCapital"
                 class="research-tab"
                 type="button"
                 role="tab"
                 aria-selected="false"
                 aria-controls="researchCapitalPanel"
+                tabindex="-1"
                 data-research-tab="capital"
               >资金筹码</button>
               <button
+                id="researchTabEvents"
                 class="research-tab"
                 type="button"
                 role="tab"
                 aria-selected="false"
                 aria-controls="researchEventsPanel"
+                tabindex="-1"
                 data-research-tab="events"
               >研报公告</button>
             </div>
 
-            <div id="researchOverviewPanel" class="research-panel-content" role="tabpanel">
+            <div id="researchOverviewPanel" class="research-panel-content" role="tabpanel" aria-labelledby="researchTabOverview">
               <div id="researchOverviewContent" class="research-overview-content research-skeleton" aria-live="polite"></div>
             </div>
 
-            <div id="researchCapitalPanel" class="research-panel-content" role="tabpanel" hidden>
+            <div id="researchCapitalPanel" class="research-panel-content" role="tabpanel" aria-labelledby="researchTabCapital" hidden>
               <div class="capital-research-grid" aria-live="polite">
                 <section id="fundFlowBlock" class="research-data-block"></section>
                 <section id="marginBlock" class="research-data-block"></section>
@@ -209,7 +240,7 @@
               </div>
             </div>
 
-            <div id="researchEventsPanel" class="research-panel-content" role="tabpanel" hidden>
+            <div id="researchEventsPanel" class="research-panel-content" role="tabpanel" aria-labelledby="researchTabEvents" hidden>
               <div class="research-events-grid">
                 <section class="research-event-column">
                   <div class="research-list-head">
@@ -217,7 +248,7 @@
                     <span id="reportsSource">--</span>
                   </div>
                   <div id="reportsList" class="research-event-list" aria-live="polite"></div>
-                  <button id="loadMoreReportsBtn" class="text-button" type="button" hidden>加载更多研报</button>
+                  <button id="loadMoreReportsBtn" class="text-button" type="button" hidden disabled>加载更多研报</button>
                 </section>
                 <section class="research-event-column">
                   <div class="research-list-head">
@@ -225,7 +256,7 @@
                     <span id="announcementsSource">--</span>
                   </div>
                   <div id="announcementsList" class="research-event-list" aria-live="polite"></div>
-                  <button id="loadMoreAnnouncementsBtn" class="text-button" type="button" hidden>加载更多公告</button>
+                  <button id="loadMoreAnnouncementsBtn" class="text-button" type="button" hidden disabled>加载更多公告</button>
                 </section>
               </div>
             </div>
@@ -240,10 +271,9 @@
               每次保存每日复盘时，系统都会把 AI 盘后总结和操作评估追加到这只股票自己的文件中，后续分析优先读取它的历史行为。
             </p>
           </section>
-
         </section>
 
-        <aside class="review-panel panel">
+        <aside id="reviewPanel" class="review-panel panel">
           <div class="panel-head">
             <div>
               <h2>多维度股票分析</h2>
@@ -270,8 +300,8 @@
               </label>
             </div>
             <div class="agent-action-row">
-              <button id="generateAnalysisBtn" class="secondary-button" type="button">AI 生成维度分析</button>
-              <button id="generateProfessionalReportBtn" class="primary-button" type="button">生成专业报告</button>
+              <button id="generateAnalysisBtn" class="secondary-button" type="button" disabled>AI 生成维度分析</button>
+              <button id="generateProfessionalReportBtn" class="primary-button" type="button" disabled>生成专业报告</button>
             </div>
 
             <label>
@@ -321,8 +351,8 @@
               <div id="aiChatForm" class="ai-chat-form">
                 <textarea id="aiChatInput" rows="3" placeholder="向 AI 提问当前股票的技术、量能、基本面、风险或交易计划"></textarea>
                 <div class="ai-chat-actions">
-                  <button id="appendAiMemoryBtn" class="secondary-button" type="button">加入复盘草稿</button>
-                  <button id="sendAiChatBtn" class="primary-button" type="button">发送</button>
+                  <button id="appendAiMemoryBtn" class="secondary-button" type="button" disabled>加入复盘草稿</button>
+                  <button id="sendAiChatBtn" class="primary-button" type="button" disabled>发送</button>
                 </div>
               </div>
             </section>
@@ -332,7 +362,7 @@
               <textarea id="memoryPreview" class="memory-preview" rows="9" spellcheck="false"></textarea>
             </label>
 
-            <button id="saveReviewBtn" class="primary-button full" type="submit">保存到该股票长期记忆</button>
+            <button id="saveReviewBtn" class="primary-button full" type="submit" disabled>保存到该股票长期记忆</button>
           </form>
         </aside>
       </main>
@@ -430,6 +460,6 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="./app.js?v=20260608"></script>
+    <script src="./app.js?v=20261215"></script>
   </body>
 </html>

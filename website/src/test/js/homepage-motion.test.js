@@ -36,7 +36,6 @@ const gsap = {
 const elements = {
     ".hero-copy": { className: "hero-copy" },
     ".service-dock": { className: "service-dock" },
-    ".hero-badge": { className: "hero-badge" },
     "#hero-title": { id: "hero-title" },
     ".hero-statement": { className: "hero-statement" },
     ".scene-switcher": { className: "scene-switcher" }

@@ -21,24 +21,33 @@ const emit = defineEmits<{
     aria-busy="true"
     aria-label="正在加载"
   >
-    <div v-for="n in 6" :key="n" class="skeleton-card">
-      <div class="skeleton-media"></div>
-      <div class="skeleton-line"></div>
-      <div class="skeleton-line is-short"></div>
+    <div v-for="n in 5" :key="n" class="skeleton-row">
+      <div class="skeleton-rank"></div>
+      <div class="skeleton-main">
+        <div class="skeleton-line is-title"></div>
+        <div class="skeleton-line is-short"></div>
+      </div>
+      <div class="skeleton-metrics">
+        <div class="skeleton-line is-metric"></div>
+        <div class="skeleton-line is-metric"></div>
+      </div>
     </div>
   </section>
 
   <section
     v-else
     class="state-panel state-centered"
+    :class="`is-${variant}`"
     :data-testid="`${variant}-state`"
   >
     <span class="state-icon-wrap" aria-hidden="true">
-      <Inbox v-if="variant === 'empty'" :size="26" />
-      <AlertTriangle v-else :size="26" />
+      <Inbox v-if="variant === 'empty'" :size="22" />
+      <AlertTriangle v-else :size="22" />
     </span>
-    <h2 class="state-title">{{ title }}</h2>
-    <p v-if="message" class="state-message">{{ message }}</p>
+    <div class="state-copy">
+      <h2 class="state-title">{{ title }}</h2>
+      <p v-if="message" class="state-message">{{ message }}</p>
+    </div>
     <button
       v-if="variant === 'empty' || variant === 'error'"
       type="button"
@@ -54,96 +63,131 @@ const emit = defineEmits<{
 
 <style scoped>
 .state-panel {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-  grid-auto-flow: dense;
-}
-
-.skeleton-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-canvas);
 }
 
-.skeleton-media {
-  aspect-ratio: 16 / 9;
-  border-radius: calc(var(--radius-card) - 8px);
+.skeleton-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 220px;
+  align-items: center;
+  column-gap: 18px;
+  padding: 22px 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.skeleton-rank {
+  width: 24px;
+  height: 16px;
+  border-radius: 4px;
   background: var(--color-skeleton);
-  animation: pulse 1.3s ease-in-out infinite;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-main {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
 }
 
 .skeleton-line {
-  height: 14px;
-  border-radius: 999px;
+  height: 12px;
+  border-radius: 4px;
   background: var(--color-skeleton);
-  animation: pulse 1.3s ease-in-out infinite;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-line.is-title {
+  width: min(260px, 62%);
+  height: 15px;
 }
 
 .skeleton-line.is-short {
-  width: 56%;
+  width: min(380px, 86%);
+}
+
+.skeleton-metrics {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.skeleton-line.is-metric {
+  width: 48px;
 }
 
 .state-centered {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 320px;
-  padding: 56px 24px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-card);
-  text-align: center;
+  gap: 18px;
+  min-height: 200px;
+  padding: 36px 28px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--surface-glass), transparent 70%), var(--color-canvas);
   color: var(--color-text-secondary);
+}
+
+.state-centered.is-error {
+  border-left-color: var(--color-danger);
 }
 
 .state-icon-wrap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 6px;
+  width: 46px;
+  height: 46px;
   border: 1px solid var(--color-border);
-  border-radius: 50%;
+  border-radius: 10px;
   background: var(--surface-glass);
   color: var(--color-accent);
+}
+
+.state-centered.is-error .state-icon-wrap {
+  color: var(--color-danger);
+}
+
+.state-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 .state-title {
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
+  color: var(--color-text-primary);
 }
 
 .state-message {
-  max-width: 420px;
+  max-width: 460px;
   font-size: 13px;
+  line-height: 1.65;
 }
 
 .state-action {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
-  min-height: 44px;
-  padding: 0 22px;
+  min-height: 42px;
+  padding: 0 18px;
   border: 0;
-  border-radius: var(--radius-button);
+  border-radius: 9px;
   background: var(--color-accent-emphasis);
   color: var(--color-accent-ink);
   font-size: 13px;
   font-weight: 700;
-  transition: transform 200ms ease;
+  white-space: nowrap;
+  transition: opacity 160ms ease;
 }
 
 .state-action:hover {
-  transform: translateY(-2px);
+  opacity: 0.88;
 }
 
 @keyframes pulse {
@@ -153,7 +197,40 @@ const emit = defineEmits<{
   }
 
   50% {
-    opacity: 0.4;
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: 640px) {
+  .skeleton-row {
+    grid-template-columns: 34px minmax(0, 1fr);
+    row-gap: 10px;
+    column-gap: 10px;
+    padding: 18px 0;
+  }
+
+  .skeleton-metrics {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .state-centered {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 14px;
+    min-height: 0;
+    padding: 26px 20px;
+  }
+
+  .state-action {
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-rank,
+  .skeleton-line {
+    animation: none;
   }
 }
 </style>

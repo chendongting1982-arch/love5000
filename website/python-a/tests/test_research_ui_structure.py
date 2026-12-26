@@ -21,13 +21,24 @@ class IdAndButtonParser(HTMLParser):
         super().__init__()
         self.ids = set()
         self.research_tabs = []
+        self.view_buttons = []
+        self.model_pickers = []
+        self.anchors = []
+        self.attributes_by_id = {}
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
         if attributes.get("id"):
             self.ids.add(attributes["id"])
+            self.attributes_by_id[attributes["id"]] = attributes
         if tag == "button" and attributes.get("data-research-tab"):
             self.research_tabs.append(attributes["data-research-tab"])
+        if tag == "button" and attributes.get("data-view"):
+            self.view_buttons.append(attributes["data-view"])
+        if "data-model-picker" in attributes:
+            self.model_pickers.append(attributes)
+        if tag == "a" and attributes.get("href"):
+            self.anchors.append(attributes["href"])
 
 
 class ResearchUiStructureTests(unittest.TestCase):
@@ -66,6 +77,40 @@ class ResearchUiStructureTests(unittest.TestCase):
             with self.subTest(function_name=function_name):
                 self.assertIn("function {}".format(function_name), script)
         self.assertIn("research_snapshot", script)
+
+    def test_watchlist_controls_keep_model_picker_and_accessible_anchors(self):
+        parser = IdAndButtonParser()
+        parser.feed((ROOT / "index.html").read_text(encoding="utf-8"))
+
+        self.assertEqual(parser.view_buttons, ["research", "trading"])
+        self.assertEqual(len(parser.model_pickers), 1)
+        picker = parser.model_pickers[0]
+        self.assertEqual(picker.get("data-model-scope"), "python-a")
+        self.assertEqual(picker.get("data-model-theme"), "stock")
+
+        toggle = parser.attributes_by_id["toggleAddStockBtn"]
+        self.assertEqual(toggle.get("aria-controls"), "addStockForm")
+        self.assertEqual(toggle.get("aria-expanded"), "true")
+        for target in parser.anchors:
+            if target.startswith("#"):
+                with self.subTest(anchor=target):
+                    self.assertIn(target[1:], parser.ids)
+
+    def test_watchlist_failure_and_empty_states_are_handled_safely(self):
+        script = (ROOT / "app.js").read_text(encoding="utf-8")
+
+        self.assertNotIn("state.selectedCode = stocks[0].code", script)
+        self.assertIn("stocks[0]?.code", script)
+        for marker in (
+            "retry-watchlist",
+            "focus-add",
+            "clear-filter",
+            "自选股加载失败",
+            "还没有自选股",
+            "watchlistForceQueued",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, script)
 
 
 if __name__ == "__main__":

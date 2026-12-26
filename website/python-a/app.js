@@ -6,6 +6,12 @@ const state = {
   selectedCode: "",
   filter: "全部",
   liveData: false,
+  watchlist: {
+    loading: false,
+    initialized: false,
+    error: "",
+    empty: false,
+  },
   aiConversation: [],
   latestAiAnalysis: "",
   aiGenerating: false,
@@ -17,6 +23,7 @@ const state = {
     activeTab: "overview",
     byCode: {},
     loading: {},
+    errors: {},
     aiSnapshot: null,
   },
 };
@@ -121,37 +128,121 @@ async function loadTradingDashboard() {
   renderTradingDashboard();
 }
 
-async function loadWatchlist(force = false) {
+function setAddFormOpen(open) {
+  const form = $("#addStockForm");
+  const toggle = $("#toggleAddStockBtn");
+  if (!form || !toggle) return;
+  form.classList.toggle("is-collapsed", !open);
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.textContent = open ? "收起添加" : "添加股票";
+}
+
+function setRefreshLoading(loading) {
+  const button = $("#refreshBtn");
+  if (!button) return;
+  button.disabled = loading;
+  button.setAttribute("aria-busy", String(loading));
+  button.textContent = loading ? "刷新中…" : "刷新数据";
+  $("#sourceStatus")?.classList.toggle("is-busy", loading);
+}
+
+function setStockActionsEnabled(enabled) {
+  const deleteButton = $("#deleteStockBtn");
+  if (deleteButton) deleteButton.disabled = !enabled;
+  const analysisButton = $("#generateAnalysisBtn");
+  if (analysisButton) analysisButton.disabled = !enabled || state.aiGenerating;
+  const reportButton = $("#generateProfessionalReportBtn");
+  if (reportButton) reportButton.disabled = !enabled || state.professionalReportGenerating;
+  const saveButton = $("#saveReviewBtn");
+  if (saveButton) saveButton.disabled = !enabled;
+  const appendButton = $("#appendAiMemoryBtn");
+  if (appendButton) appendButton.disabled = !enabled;
+  const chatButton = $("#sendAiChatBtn");
+  if (chatButton) chatButton.disabled = !enabled;
+}
+
+let watchlistChain = Promise.resolve();
+let watchlistForceQueued = false;
+let watchlistRevision = 0;
+
+function loadWatchlist(force = false) {
+  if (state.watchlist.loading) {
+    if (force && !watchlistForceQueued) {
+      watchlistForceQueued = true;
+      const queued = watchlistChain.then(() => {
+        watchlistForceQueued = false;
+        return runWatchlistLoad(true);
+      });
+      watchlistChain = queued.catch(() => {});
+      return queued;
+    }
+    return watchlistChain;
+  }
+  if (force && watchlistForceQueued) return watchlistChain;
+  const task = runWatchlistLoad(force);
+  watchlistChain = task.catch(() => {});
+  return task;
+}
+
+async function runWatchlistLoad(force = false) {
   if (window.location.protocol === "file:") {
     stocks = fallbackStocks;
     state.liveData = false;
-    $("#sourceStatus").textContent = "离线示例，需 npm run start 启用真实数据";
+    state.watchlist.error = "";
+    state.watchlist.empty = stocks.length === 0;
+    state.watchlist.initialized = true;
+    $("#sourceStatus").textContent = "离线模式：未连接真实行情";
     state.selectedCode = stocks[0]?.code || "";
+    setAddFormOpen(true);
     renderAll();
     return;
   }
 
+  const requestRevision = watchlistRevision;
+  state.watchlist.loading = true;
+  state.watchlist.error = "";
+  setRefreshLoading(true);
+  if (!stocks.length) renderWatchlist();
   try {
-    $("#sourceStatus").textContent = "正在拉取自选股真实行情";
     const payload = await requestJson(`/api/watchlist${force ? "?force=1" : ""}`, { cache: "no-store" });
-    stocks = payload.stocks.map(normalizeStock);
-    state.liveData = true;
-    state.selectedCode = stocks.some((stock) => stock.code === state.selectedCode) ? state.selectedCode : stocks[0]?.code || "";
-    $("#sourceStatus").textContent =
-      payload.source.mode === "fallback"
-        ? `行情暂不可用：已加载 ${payload.source.count} 只自选股档案`
-        : `真实数据：${payload.source.provider} · ${payload.source.count} 只自选股`;
-    renderAll();
-    if (payload.errors?.length) {
-      showToast(`有 ${payload.errors.length} 只股票行情暂时失败，已保留可用数据`);
+    if (requestRevision === watchlistRevision) {
+      const list = Array.isArray(payload.stocks) ? payload.stocks : [];
+      stocks = list.map(normalizeStock);
+      state.liveData = true;
+      state.watchlist.empty = stocks.length === 0;
+      state.selectedCode = stocks.some((stock) => stock.code === state.selectedCode) ? state.selectedCode : stocks[0]?.code || "";
+      const source = payload.source || {};
+      const count = typeof source.count === "number" ? source.count : stocks.length;
+      $("#sourceStatus").textContent = !stocks.length
+        ? "自选股为空，可点击“添加股票”开始"
+        : source.mode === "fallback"
+          ? `行情暂不可用：已加载 ${count} 只自选股档案`
+          : `真实数据：${source.provider || "行情源"} · ${count} 只自选股`;
+      if (payload.errors?.length) {
+        showToast(`有 ${payload.errors.length} 只股票行情暂时失败，已保留可用数据`);
+      }
     }
   } catch (error) {
-    stocks = fallbackStocks;
-    state.liveData = false;
-    state.selectedCode = stocks[0].code;
-    $("#sourceStatus").textContent = "真实数据连接失败，使用离线示例";
+    const hadStocks = stocks.length > 0;
+    if (!hadStocks) {
+      stocks = fallbackStocks;
+      state.liveData = false;
+      state.selectedCode = stocks[0]?.code || "";
+    }
+    state.watchlist.error = error.message || "自选股请求失败";
+    state.watchlist.empty = stocks.length === 0;
+    $("#sourceStatus").textContent = hadStocks ? "刷新失败：已保留当前列表，可重试" : "行情加载失败，可点击刷新重试";
+    showToast(state.watchlist.error);
+  } finally {
+    state.watchlist.loading = false;
+    setRefreshLoading(false);
+    if (!state.watchlist.initialized) {
+      state.watchlist.initialized = true;
+      setAddFormOpen(stocks.length === 0);
+    } else if (!stocks.length) {
+      setAddFormOpen(true);
+    }
     renderAll();
-    showToast(error.message || "真实数据连接失败");
   }
 }
 
@@ -163,7 +254,10 @@ function renderAll() {
   renderAiChat();
   renderReviewDraft();
   if (selectedStock() && window.location.protocol !== "file:") {
-    loadResearchSection("overview").catch((error) => showToast(error.message));
+    const sections = new Set(["overview", state.research.activeTab]);
+    sections.forEach((section) => {
+      loadResearchSection(section).catch((error) => showToast(error.message));
+    });
   }
 }
 
@@ -182,36 +276,56 @@ function renderTradingDashboard() {
     ["可用资金", snapshot.available_cash],
   ];
   $("#accountSummary").innerHTML = metrics
-    .map(([label, value]) => `<div class="metric-item"><span>${label}</span><strong>${value ?? "--"}</strong></div>`)
+    .map(([label, value]) => `<div class="metric-item"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value ?? "--")}</strong></div>`)
     .join("");
 
   $("#capitalFlowList").innerHTML =
     (account.capital_flows || [])
-      .map((flow) => `<div class="list-row">${flow.date} · ${flow.type} · ${flow.amount} · ${flow.note || ""}</div>`)
+      .map(
+        (flow) =>
+          `<div class="list-row">${escapeHtml(flow.date)} · ${escapeHtml(flow.type)} · ${escapeHtml(flow.amount)} · ${escapeHtml(flow.note || "")}</div>`,
+      )
       .join("") || `<div class="list-row">当日暂无本金流水。</div>`;
 
   $("#tradeList").innerHTML =
     (payload.trades || [])
-      .map((trade) => `<div class="list-row">${trade.trade_datetime} · ${trade.stock_code || "待补"} ${trade.stock_name} · ${trade.side} · ${trade.price} x ${trade.quantity} · ${trade.amount}</div>`)
+      .map(
+        (trade) =>
+          `<div class="list-row">${escapeHtml(trade.trade_datetime)} · ${escapeHtml(trade.stock_code || "待补")} ${escapeHtml(trade.stock_name)} · ${escapeHtml(trade.side)} · ${escapeHtml(trade.price)} x ${escapeHtml(trade.quantity)} · ${escapeHtml(trade.amount)}</div>`,
+      )
       .join("") || `<div class="list-row">当日暂无确认交易。</div>`;
 
   $("#parseDraftList").innerHTML =
     (payload.parse_drafts || [])
-      .map((draft) => `<div class="list-row"><strong>${draft.type}</strong> · ${draft.trade_date} · ${draft.status}<pre>${JSON.stringify(draft.parsed, null, 2)}</pre></div>`)
+      .map(
+        (draft) =>
+          `<div class="list-row"><strong>${escapeHtml(draft.type)}</strong> · ${escapeHtml(draft.trade_date)} · ${escapeHtml(draft.status)}<pre>${escapeHtml(JSON.stringify(draft.parsed, null, 2))}</pre></div>`,
+      )
       .join("") || `<div class="list-row">暂无待确认解析结果。</div>`;
 }
 
 function switchMainView(view) {
   tradingState.activeView = view;
-  document.querySelectorAll(".main-tab").forEach((button) => button.classList.toggle("active", button.dataset.view === view));
+  document.querySelectorAll(".main-tab").forEach((button) => {
+    const active = button.dataset.view === view;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
   $("#researchView").hidden = view !== "research";
   $("#tradingView").hidden = view !== "trading";
+  const mobileJump = $(".mobile-jump");
+  if (mobileJump) mobileJump.hidden = view !== "research";
   if (view === "trading") {
     loadTradingDashboard().catch((error) => showToast(error.message));
   }
 }
 
 function renderMarketSummary() {
+  if (!stocks.length) {
+    $("#marketBreadth").textContent = "-- / --";
+    $("#avgTurnover").textContent = "--";
+    return;
+  }
   const up = stocks.filter((stock) => (stock.pct_change || 0) >= 0).length;
   const down = stocks.length - up;
   const turnovers = stocks.map((stock) => stock.turnover_rate).filter((value) => typeof value === "number");
@@ -221,33 +335,79 @@ function renderMarketSummary() {
 }
 
 function renderWatchlist() {
+  const list = $("#selfStockList");
+  const restoreFocus = list.contains(document.activeElement);
+  if (!stocks.length) {
+    if (state.watchlist.loading) {
+      list.innerHTML = `<div class="watch-empty"><strong>正在读取自选股…</strong><p>请稍候，行情数据正在加载。</p></div>`;
+    } else if (state.watchlist.error) {
+      list.innerHTML = `<div class="watch-empty watch-error"><strong>自选股加载失败</strong><p>${escapeHtml(state.watchlist.error)}</p><button class="text-button" type="button" data-action="retry-watchlist">重新加载</button></div>`;
+    } else {
+      list.innerHTML = `<div class="watch-empty"><strong>还没有自选股</strong><p>添加一只真正需要跟踪的股票，开始记录行情与研究。</p><button class="text-button" type="button" data-action="focus-add">添加第一只股票</button></div>`;
+    }
+    return;
+  }
   const rows = stocks.filter((stock) => state.filter === "全部" || stock.pool === state.filter);
-  $("#selfStockList").innerHTML = rows
+  if (!rows.length) {
+    list.innerHTML = `<div class="watch-empty"><strong>“${escapeHtml(state.filter)}”分组暂无股票</strong><p>可以切换其他分组，或把已有股票调整到这个分组。</p><button class="text-button" type="button" data-action="clear-filter">查看全部自选</button></div>`;
+    return;
+  }
+  list.innerHTML = rows
     .map((stock) => {
       const direction = classifyDirection(stock.pct_change);
+      const active = stock.code === state.selectedCode;
+      const meta = [stock.code, stock.pool || "核心自选", stock.industry || "待映射"].map((item) => escapeHtml(item)).join(" · ");
       return `
-        <button class="stock-row ${stock.code === state.selectedCode ? "active" : ""}" data-code="${stock.code}" type="button">
-          <span>
-            <strong>${stock.name}</strong>
-            <small>${stock.code} · ${stock.pool} · ${stock.industry || "待映射"}</small>
+        <button class="stock-row ${active ? "active" : ""}" data-code="${escapeHtml(stock.code)}" type="button" aria-pressed="${active}">
+          <span class="stock-row-main">
+            <strong>${escapeHtml(stock.name)}</strong>
+            <small>${meta}</small>
           </span>
-          <em class="${direction}">${signedPercent(stock.pct_change)}</em>
+          <span class="stock-row-quote">
+            <em class="${direction}">${signedPercent(stock.pct_change)}</em>
+            <small class="stock-price">${formatNumber(stock.latest_price)}</small>
+          </span>
         </button>
       `;
     })
     .join("");
+  const activeRow = list.querySelector(".stock-row.active");
+  if (activeRow && restoreFocus) {
+    activeRow.focus({ preventScroll: true });
+    activeRow.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+function setWatchFilter(filter) {
+  state.filter = filter;
+  document.querySelectorAll(".watch-tab").forEach((tab) => {
+    const active = tab.dataset.filter === filter;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+  });
+  renderWatchlist();
 }
 
 function renderSelectedStock() {
   const stock = selectedStock();
+  setStockActionsEnabled(Boolean(stock));
   if (!stock) {
     state.selectedCode = "";
-    $("#selectedName").textContent = "请先加入股票";
+    const failed = Boolean(state.watchlist.error) && !state.watchlist.loading;
+    $("#selectedName").textContent = failed ? "行情加载失败" : state.watchlist.loading ? "正在加载" : "尚无自选股";
     $("#selectedCode").textContent = "------";
     $("#stockPool").textContent = "自选股";
-    $("#stockNote").textContent = "左侧加入一只股票后，这里会显示行情和多维度分析入口。";
+    $("#stockNote").textContent = failed
+      ? "自选股请求失败，请点击“刷新数据”重试；已填写的输入会保留。"
+      : state.watchlist.loading
+        ? "正在读取自选股列表与行情。"
+        : "在自选列表添加一只股票后，这里会显示行情和多维度分析入口。";
     ["latestPrice", "pctChange", "quoteOpen", "quoteHigh", "quoteLow", "quotePrev", "quoteAmount", "quoteTurnover", "ma5Value", "ma10Value", "ma30Value"].forEach((id) => {
-      $(`#${id}`).textContent = "--";
+      const element = $(`#${id}`);
+      if (!element) return;
+      element.textContent = "--";
+      if (["latestPrice", "pctChange"].includes(id)) element.className = "";
     });
     $("#latestTradeDate").textContent = "最新交易日 --";
     $("#maState").textContent = "--";
@@ -255,9 +415,17 @@ function renderSelectedStock() {
     $("#trendScore").textContent = "--";
     $("#riskLevel").textContent = "--";
     $("#confidenceBadge").textContent = "置信度 --";
-    $("#aiConclusion").textContent = "等待加入股票。";
+    $("#aiConclusion").textContent = failed ? "行情加载失败，可刷新重试。" : "等待加入股票。";
     $("#stockMemoryPath").textContent = "Obsidian/股票/--.md";
     $("#maChart").innerHTML = "";
+    setChartEmpty(
+      true,
+      failed
+        ? "行情暂不可用，刷新后显示均线走势"
+        : state.watchlist.loading
+          ? "正在读取行情图表…"
+          : "暂无自选股，添加后显示均线走势",
+    );
     return;
   }
   state.selectedCode = stock.code;
@@ -342,6 +510,7 @@ async function loadResearchSection(section, force = false, options = {}) {
   const loadingKey = researchLoadingKey(code, section, kind);
   if (state.research.loading[loadingKey]) return;
   state.research.loading[loadingKey] = true;
+  delete state.research.errors[`${code}:${section}`];
   renderResearchSection();
   try {
     const query = new URLSearchParams();
@@ -374,6 +543,11 @@ async function loadResearchSection(section, force = false, options = {}) {
     } else {
       entry[section] = payload;
     }
+  } catch (error) {
+    if (state.selectedCode === code) {
+      state.research.errors[`${code}:${section}`] = error.message || "数据加载失败";
+    }
+    throw error;
   } finally {
     delete state.research.loading[loadingKey];
     if (state.selectedCode === code) renderResearchSection();
@@ -387,6 +561,7 @@ function renderResearchSection() {
     const active = button.dataset.researchTab === state.research.activeTab;
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
   });
   ["overview", "capital", "events"].forEach((section) => {
     const panel = $(`#research${section[0].toUpperCase()}${section.slice(1)}Panel`);
@@ -401,20 +576,31 @@ function renderResearchSection() {
     });
     $("#reportsList").innerHTML = researchEmpty("等待选择股票");
     $("#announcementsList").innerHTML = researchEmpty("等待选择股票");
+    $("#reportsSource").textContent = "--";
+    $("#announcementsSource").textContent = "--";
+    $("#loadMoreReportsBtn").hidden = true;
+    $("#loadMoreAnnouncementsBtn").hidden = true;
+    $("#loadMoreReportsBtn").disabled = true;
+    $("#loadMoreAnnouncementsBtn").disabled = true;
     return;
   }
 
   const activeLoading = Object.keys(state.research.loading).some((key) =>
     key.startsWith(`${code}:${state.research.activeTab}:`),
   );
-  $("#researchSectionStatus").textContent = activeLoading ? "正在更新" : "按来源实时校验";
-  renderResearchOverview(entry.overview, activeLoading && state.research.activeTab === "overview");
-  renderResearchCapital(entry.capital, activeLoading && state.research.activeTab === "capital");
-  renderResearchEvents(entry.events, activeLoading && state.research.activeTab === "events");
+  const activeError = state.research.errors[`${code}:${state.research.activeTab}`];
+  $("#researchSectionStatus").textContent = activeLoading ? "正在更新" : activeError ? "加载失败，可重试" : "按来源实时校验";
+  renderResearchOverview(entry.overview, activeLoading && state.research.activeTab === "overview", state.research.errors[`${code}:overview`]);
+  renderResearchCapital(entry.capital, activeLoading && state.research.activeTab === "capital", state.research.errors[`${code}:capital`]);
+  renderResearchEvents(entry.events, activeLoading && state.research.activeTab === "events", state.research.errors[`${code}:events`]);
 }
 
 function researchEmpty(message) {
   return `<div class="research-empty">${escapeHtml(message)}</div>`;
+}
+
+function researchError(message, section) {
+  return `<div class="research-empty research-error" role="status"><p>加载失败：${escapeHtml(message || "请稍后重试")}</p><button class="text-button" type="button" data-action="retry-research" data-section="${escapeHtml(section)}">重新加载</button></div>`;
 }
 
 function researchSkeleton(lines = 3) {
@@ -428,10 +614,14 @@ function metricValue(value, suffix = "") {
   return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(2)}${suffix}` : "--";
 }
 
-function renderResearchOverview(payload, loading) {
+function renderResearchOverview(payload, loading, error = "") {
   const container = $("#researchOverviewContent");
   if (!payload) {
-    container.innerHTML = loading ? researchSkeleton(4) : researchEmpty("概览将在选择股票后自动加载");
+    container.innerHTML = loading
+      ? researchSkeleton(4)
+      : error
+        ? researchError(error, "overview")
+        : researchEmpty("概览将在选择股票后自动加载");
     return;
   }
   const valuation = payload.blocks?.valuation;
@@ -466,7 +656,7 @@ function renderResearchOverview(payload, loading) {
   `;
 }
 
-function renderResearchCapital(payload, loading) {
+function renderResearchCapital(payload, loading, error = "") {
   const blocks = payload?.blocks || {};
   const configurations = [
     ["fundFlowBlock", "资金流", blocks.fund_flow, (data) => [
@@ -496,7 +686,7 @@ function renderResearchCapital(payload, loading) {
   configurations.forEach(([id, title, block, rows]) => {
     const element = $(`#${id}`);
     if (!payload) {
-      element.innerHTML = loading ? researchSkeleton(3) : researchEmpty("打开标签后加载");
+      element.innerHTML = loading ? researchSkeleton(3) : error ? researchError(error, "capital") : researchEmpty("打开标签后加载");
       return;
     }
     if (!block?.success) {
@@ -512,17 +702,17 @@ function renderResearchCapital(payload, loading) {
   });
 }
 
-function renderResearchEvents(events, loading) {
-  renderResearchEventList("reports", events?.reports, loading);
-  renderResearchEventList("announcements", events?.announcements, loading);
+function renderResearchEvents(events, loading, error = "") {
+  renderResearchEventList("reports", events?.reports, loading, error);
+  renderResearchEventList("announcements", events?.announcements, loading, error);
 }
 
-function renderResearchEventList(kind, block, loading) {
+function renderResearchEventList(kind, block, loading, error = "") {
   const list = kind === "reports" ? $("#reportsList") : $("#announcementsList");
   const source = kind === "reports" ? $("#reportsSource") : $("#announcementsSource");
   const button = kind === "reports" ? $("#loadMoreReportsBtn") : $("#loadMoreAnnouncementsBtn");
   if (!block) {
-    list.innerHTML = loading ? researchSkeleton(4) : researchEmpty("打开标签后加载");
+    list.innerHTML = loading ? researchSkeleton(4) : error ? researchError(error, "events") : researchEmpty("打开标签后加载");
     source.textContent = "--";
     button.hidden = true;
     return;
@@ -596,12 +786,24 @@ function loadMoreResearchEvents(kind) {
   );
 }
 
+function setChartEmpty(visible, message = "") {
+  const empty = $("#maChartEmpty");
+  const chartElement = $("#maChart");
+  if (!empty) return;
+  empty.hidden = !visible;
+  const text = $("#maChartEmptyText");
+  if (text && message) text.textContent = message;
+  if (chartElement) chartElement.classList.toggle("is-empty", visible);
+}
+
 function renderChart(stock) {
   const chart = Array.isArray(stock.chart) && stock.chart.length ? stock.chart : [];
   if (!chart.length) {
     $("#maChart").innerHTML = "";
+    setChartEmpty(true, "暂无行情图表，数据更新后自动显示");
     return;
   }
+  setChartEmpty(false);
   const close = chart.map((item) => (typeof item === "number" ? item : item.close));
   const ma5 = chart.map((item, index) => (typeof item === "number" ? average(close, 5)[index] : item.ma5));
   const ma10 = chart.map((item, index) => (typeof item === "number" ? average(close, 10)[index] : item.ma10));
@@ -796,7 +998,7 @@ function renderAiChat() {
       (message) => `
         <div class="chat-message ${message.role}">
           <span>${message.role === "user" ? "我" : "AI"}</span>
-          <p>${message.content.replace(/</g, "&lt;").replace(/\n/g, "<br />")}</p>
+          <p>${escapeHtml(message.content).replace(/\n/g, "<br />")}</p>
         </div>
       `,
     )
@@ -841,9 +1043,16 @@ async function addStock(event) {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    state.selectedCode = result.stock.code;
+    const added = normalizeStock(result.stock);
+    watchlistRevision += 1;
+    const existingIndex = stocks.findIndex((stock) => stock.code === added.code);
+    stocks = existingIndex >= 0 ? stocks.map((stock, index) => (index === existingIndex ? { ...stock, ...added } : stock)) : [...stocks, added];
+    state.selectedCode = added.code;
+    state.watchlist.error = "";
+    state.watchlist.empty = false;
     $("#addStockForm").reset();
-    showToast(`已加入 ${result.stock.name}，并创建/更新 Obsidian 股票文件`);
+    renderAll();
+    showToast(`已加入 ${added.name}，并创建/更新 Obsidian 股票文件`);
     await loadWatchlist(true);
   } catch (error) {
     showToast(error.message);
@@ -855,8 +1064,15 @@ async function deleteSelectedStock() {
   if (!stock?.code) return;
   try {
     await requestJson(`/api/watchlist?code=${encodeURIComponent(stock.code)}`, { method: "DELETE" });
+    watchlistRevision += 1;
+    stocks = stocks.filter((item) => item.code !== stock.code);
+    if (state.selectedCode === stock.code) {
+      state.selectedCode = stocks[0]?.code || "";
+    }
+    state.watchlist.error = "";
+    state.watchlist.empty = stocks.length === 0;
+    renderAll();
     showToast(`已将 ${stock.name} 移出自选股池，历史文件保留在 Obsidian`);
-    state.selectedCode = "";
     await loadWatchlist(true);
   } catch (error) {
     showToast(error.message);
@@ -891,7 +1107,7 @@ async function generateDimensionAnalysis() {
     showToast(error.message || "AI 生成失败");
   } finally {
     state.aiGenerating = false;
-    button.disabled = false;
+    button.disabled = !selectedStock();
     button.textContent = "AI 生成维度分析";
   }
 }
@@ -950,7 +1166,7 @@ async function generateProfessionalReport() {
     showToast(error.message || "专业报告生成失败");
   } finally {
     state.professionalReportGenerating = false;
-    button.disabled = false;
+    button.disabled = !selectedStock();
     button.textContent = "生成专业报告";
   }
 }
@@ -1087,23 +1303,52 @@ async function saveDailyReview(event) {
   }
 }
 
+function bindTablistKeyboard(container, itemSelector, activate) {
+  const tablist = $(container);
+  if (!tablist) return;
+  tablist.addEventListener("keydown", (event) => {
+    const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const items = Array.from(tablist.querySelectorAll(itemSelector));
+    if (!items.length) return;
+    event.preventDefault();
+    const current = items.indexOf(document.activeElement);
+    let next = current === -1 ? 0 : current;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = items.length - 1;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (next - 1 + items.length) % items.length;
+    else next = (next + 1) % items.length;
+    items[next].focus();
+    activate(items[next]);
+  });
+}
+
 function bindEvents() {
   $("#reviewDate").value = today();
   $("#tradingDate").value = today();
   $("#addStockForm").addEventListener("submit", addStock);
+  $("#toggleAddStockBtn").addEventListener("click", () => {
+    const form = $("#addStockForm");
+    setAddFormOpen(form.classList.contains("is-collapsed"));
+  });
   $("#deleteStockBtn").addEventListener("click", deleteSelectedStock);
   $("#refreshBtn").addEventListener("click", async () => {
+    if (state.watchlist.loading) return;
     await loadWatchlist(true);
-    await loadResearchSection(state.research.activeTab, true).catch((error) => showToast(error.message));
+    if (state.selectedCode) {
+      await loadResearchSection(state.research.activeTab, true).catch((error) => showToast(error.message));
+    }
   });
   document.querySelectorAll("[data-research-tab]").forEach((button) => {
     button.addEventListener("click", () => switchResearchTab(button.dataset.researchTab));
   });
+  bindTablistKeyboard(".research-tabs", "[data-research-tab]", (button) => switchResearchTab(button.dataset.researchTab));
   $("#loadMoreReportsBtn").addEventListener("click", () => loadMoreResearchEvents("reports"));
   $("#loadMoreAnnouncementsBtn").addEventListener("click", () => loadMoreResearchEvents("announcements"));
   document.querySelectorAll(".main-tab").forEach((button) => {
     button.addEventListener("click", () => switchMainView(button.dataset.view));
   });
+  bindTablistKeyboard(".main-tabs", ".main-tab", (button) => switchMainView(button.dataset.view));
   $("#tradingDate").addEventListener("change", () => loadTradingDashboard().catch((error) => showToast(error.message)));
   $("#capitalFlowForm").addEventListener("submit", saveCapitalFlow);
   $("#manualTradeForm").addEventListener("submit", saveManualTrade);
@@ -1115,6 +1360,18 @@ function bindEvents() {
   );
   $("#dailyReviewForm").addEventListener("submit", saveDailyReview);
   $("#selfStockList").addEventListener("click", (event) => {
+    const action = event.target.closest("[data-action]");
+    if (action) {
+      if (action.dataset.action === "focus-add") {
+        setAddFormOpen(true);
+        $("#newStockCode").focus();
+      } else if (action.dataset.action === "retry-watchlist") {
+        loadWatchlist(true);
+      } else if (action.dataset.action === "clear-filter") {
+        setWatchFilter("全部");
+      }
+      return;
+    }
     const row = event.target.closest("[data-code]");
     if (!row) return;
     if (state.selectedCode !== row.dataset.code) {
@@ -1123,14 +1380,16 @@ function bindEvents() {
     state.selectedCode = row.dataset.code;
     renderAll();
   });
-  document.querySelectorAll(".watch-tab").forEach((button) => {
-    button.addEventListener("click", () => {
-      document.querySelectorAll(".watch-tab").forEach((tab) => tab.classList.remove("active"));
-      button.classList.add("active");
-      state.filter = button.dataset.filter;
-      renderWatchlist();
-    });
+  document.querySelector(".research-panel")?.addEventListener("click", (event) => {
+    const action = event.target.closest('[data-action="retry-research"]');
+    if (!action) return;
+    const section = action.dataset.section || state.research.activeTab;
+    loadResearchSection(section, true).catch((error) => showToast(error.message));
   });
+  document.querySelectorAll(".watch-tab").forEach((button) => {
+    button.addEventListener("click", () => setWatchFilter(button.dataset.filter));
+  });
+  bindTablistKeyboard(".watch-tabs", ".watch-tab", (button) => setWatchFilter(button.dataset.filter));
   ["analysisFocus", "technicalNotes", "volumeNotes", "fundamentalNotes", "riskNotes", "planNotes", "reviewDate"].forEach((id) => {
     $(`#${id}`).addEventListener("input", () => {
       state.generatedDimensionAnalysis = "";

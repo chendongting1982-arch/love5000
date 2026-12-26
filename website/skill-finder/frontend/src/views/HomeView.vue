@@ -11,19 +11,10 @@ import { triggerCollectionRefresh } from '@/api/collections'
 import { fromAxiosError } from '@/api/client'
 import { fetchLanguages, fetchRepositories, fetchStats } from '@/api/repositories'
 import type { Category, LanguageStat, RepositoryListResponse, RepositoryQuery, SortKey } from '@/types/api'
-import {
-  handleCoverError,
-  repoAvatarUrl,
-  repoFallbackCoverUrl,
-  repoOgCoverUrl,
-} from '@/utils/covers'
-
-type GsapInstance = (typeof import('gsap'))['gsap']
-type ScrollTriggerInstance = (typeof import('gsap/ScrollTrigger'))['ScrollTrigger']
 
 const route = useRoute()
 const router = useRouter()
-const rootEl = ref<HTMLElement | null>(null)
+const drawerEl = ref<HTMLElement | null>(null)
 
 const items = ref<RepositoryListResponse['items']>([])
 const total = ref(0)
@@ -31,11 +22,10 @@ const loading = ref(false)
 const initialLoading = ref(true)
 const error = ref(false)
 const lastCollectionAt = ref<string | null>(null)
-const stats = ref<{ total_repositories: number; positive_growth_today: number }>({
-  total_repositories: 0,
-  positive_growth_today: 0,
-})
+const stats = ref<{ total_repositories: number; positive_growth_today: number } | null>(null)
 const languages = ref<LanguageStat[]>([])
+const languagesLoaded = ref(false)
+const languagesCount = computed<number | null>(() => (languagesLoaded.value ? languages.value.length : null))
 const page = ref(1)
 const filtersVisible = ref(false)
 
@@ -56,40 +46,36 @@ const SORT_TABS: { key: SortKey; label: string }[] = [
   { key: 'total_stars', label: '总 Star' },
 ]
 
-const CATEGORY_SLICES: { value: Category | ''; label: string; caption: string }[] = [
-  { value: '', label: '全部', caption: '所有 AI 相关项目' },
-  { value: 'AGENT', label: 'Agent', caption: '自主智能体与编排框架' },
-  { value: 'SKILL', label: 'Skill', caption: '可复用的技能与工具包' },
-  { value: 'MCP', label: 'MCP', caption: 'Model Context Protocol 生态' },
-  { value: 'PLUGIN', label: '插件', caption: '编辑器与平台扩展' },
+const CATEGORY_SLICES: { value: Category | ''; label: string }[] = [
+  { value: '', label: '全部' },
+  { value: 'AGENT', label: 'Agent' },
+  { value: 'SKILL', label: 'Skill' },
+  { value: 'MCP', label: 'MCP' },
+  { value: 'PLUGIN', label: '插件' },
 ]
 
 const hasActiveFilters = computed(
   () => filters.category !== '' || filters.language !== '' || filters.minStars != null,
 )
 
-const heroCards = computed(() => items.value.slice(0, 3))
 const movers = computed(() => items.value.slice(0, 10))
 const signals = computed(() => items.value.filter((repo) => repo.description).slice(0, 5))
 const signalIndex = ref(0)
 const currentSignal = computed(() => signals.value[signalIndex.value] ?? null)
 
-const inlineMediaUrl = computed(() => {
-  const first = heroCards.value[0]
-  return first ? repoAvatarUrl(first.owner, 400) : repoFallbackCoverUrl('ai', 'signal', 400, 400)
+const spectrumLines = Array.from({ length: 22 }, (_, index) => {
+  const points: string[] = []
+  for (let x = 320; x <= 1200; x += 24) {
+    const t = (x - 320) / 880
+    const amplitude = (12 + index * 1.5) * (0.3 + t * 0.9)
+    const y =
+      122 +
+      Math.sin(t * Math.PI * 2.3 + index * 0.42) * amplitude +
+      (index - 10.5) * 1.6 * t
+    points.push(`${x},${y.toFixed(1)}`)
+  }
+  return points.join(' ')
 })
-
-function heroCoverUrl(owner: string, name: string): string {
-  return repoOgCoverUrl(owner, name)
-}
-
-function onHeroCoverError(event: Event, owner: string, name: string) {
-  handleCoverError(event, repoFallbackCoverUrl(owner, name))
-}
-
-function categoryMedia(value: Category | ''): string {
-  return `https://picsum.photos/seed/trend-${(value || 'all').toLowerCase()}/900/1200`
-}
 
 function formatSigned(value: number | null): string {
   if (value == null) return '--'
@@ -108,18 +94,6 @@ function formatShortTime(value: string | null): string {
   }).format(date)
 }
 
-function cardSpan(index: number): string {
-  if (index === 0) return 'span-6'
-  if (index === 1 || index === 2) return 'span-3'
-  const regularIndex = index - 3
-  const regularCount = Math.max(0, items.value.length - 3)
-  const remainder = regularCount % 3
-  const tailStart = regularCount - remainder
-  if (remainder === 1 && regularIndex === regularCount - 1) return 'span-12'
-  if (remainder === 2 && regularIndex >= tailStart) return 'span-6'
-  return 'span-4'
-}
-
 function nextSignal() {
   if (signals.value.length < 2) return
   signalIndex.value = (signalIndex.value + 1) % signals.value.length
@@ -128,10 +102,6 @@ function nextSignal() {
 function prevSignal() {
   if (signals.value.length < 2) return
   signalIndex.value = (signalIndex.value - 1 + signals.value.length) % signals.value.length
-}
-
-function scrollToTrending() {
-  document.getElementById('trending')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function queryFromRoute(): Partial<RepositoryQuery> {
@@ -155,7 +125,10 @@ function writeFiltersToUrl() {
   router.replace({ query })
 }
 
+let listRequestId = 0
+
 async function loadRepositories() {
+  const requestId = ++listRequestId
   loading.value = true
   error.value = false
   try {
@@ -169,15 +142,22 @@ async function loadRepositories() {
       q: filters.q || undefined,
     }
     const data = await fetchRepositories(params)
+    if (requestId !== listRequestId) return
     items.value = data.items
     total.value = data.total
     lastCollectionAt.value = data.last_successful_collection_at
     signalIndex.value = 0
   } catch {
+    if (requestId !== listRequestId) return
     error.value = true
+    items.value = []
+    total.value = 0
+    signalIndex.value = 0
   } finally {
-    loading.value = false
-    initialLoading.value = false
+    if (requestId === listRequestId) {
+      loading.value = false
+      initialLoading.value = false
+    }
   }
 }
 
@@ -200,10 +180,30 @@ function resetFilters() {
   updateFilters({ category: '', language: '', minStars: null, q: '' })
 }
 
-function goToPage(next: number) {
-  page.value = next
+function onSidebarFilters(value: { category: Category | ''; language: string; minStars: number | null }) {
+  const clearing = value.category === '' && value.language === '' && value.minStars == null
+  updateFilters(clearing ? { ...value, q: '' } : value)
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false
+}
+
+async function goToPage(next: number) {
+  const target = Math.max(1, Math.min(next, totalPages()))
+  if (target === page.value && !error.value) return
+  page.value = target
   writeFiltersToUrl()
-  void loadRepositories()
+  await loadRepositories()
+  await nextTick()
+  if (page.value !== target) return
+  const board = document.getElementById('trending')
+  if (board && typeof board.scrollIntoView === 'function') {
+    board.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+  }
+  document.getElementById('trending-title')?.focus({ preventScroll: true })
 }
 
 const totalPages = () => Math.max(1, Math.ceil(total.value / pageSize))
@@ -214,27 +214,90 @@ function applyRouteFilters() {
   Object.assign(filters, rest, { minStars: minStars ?? null })
 }
 
+function routeMatchesFilters(): boolean {
+  const fromRoute = queryFromRoute()
+  return (
+    (fromRoute.sort || 'daily_stars') === filters.sort &&
+    (fromRoute.category || '') === filters.category &&
+    (fromRoute.language || '') === filters.language &&
+    (fromRoute.min_stars ?? null) === filters.minStars &&
+    (fromRoute.q || '') === filters.q
+  )
+}
+
+function openFilters() {
+  filtersVisible.value = true
+  void nextTick(() => {
+    const closeButton = drawerEl.value?.querySelector<HTMLElement>('[data-testid="close-filters"]')
+    closeButton?.focus()
+  })
+}
+
+function closeFilters(restoreFocus = true) {
+  if (!filtersVisible.value) return
+  filtersVisible.value = false
+  if (restoreFocus) {
+    document.querySelector<HTMLElement>('[data-testid="open-filters"]')?.focus()
+  }
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (!filtersVisible.value) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeFilters()
+    return
+  }
+  if (event.key !== 'Tab') return
+  const drawer = drawerEl.value
+  if (!drawer) return
+  const focusables = Array.from(
+    drawer.querySelectorAll<HTMLElement>('button, select, input, a[href], [tabindex]:not([tabindex="-1"])'),
+  ).filter((el) => !el.hasAttribute('disabled'))
+  if (focusables.length === 0) return
+  const first = focusables[0]
+  const last = focusables[focusables.length - 1]
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
 watch(
   () => route.query,
   () => {
+    if (routeMatchesFilters()) return
     applyRouteFilters()
+    page.value = 1
     void loadRepositories()
   },
 )
 
 onMounted(async () => {
+  document.addEventListener('keydown', onKeydown)
   applyRouteFilters()
   void loadRepositories()
   await loadHeaderData()
-  document.addEventListener('keydown', onKeydown)
-  void initMotion()
 })
 
 async function loadHeaderData() {
-  const [langs, statsData] = await Promise.all([fetchLanguages(), fetchStats()])
-  languages.value = langs
-  stats.value = statsData
-  lastCollectionAt.value = statsData.last_successful_collection_at
+  const [languagesResult, statsResult] = await Promise.allSettled([fetchLanguages(), fetchStats()])
+  if (languagesResult.status === 'fulfilled') {
+    languages.value = languagesResult.value
+    languagesLoaded.value = true
+  } else {
+    languages.value = []
+    languagesLoaded.value = false
+  }
+  if (statsResult.status === 'fulfilled') {
+    stats.value = statsResult.value
+    lastCollectionAt.value = statsResult.value.last_successful_collection_at
+  } else {
+    stats.value = null
+  }
 }
 
 const POLL_INTERVAL_MS = 5000
@@ -321,152 +384,6 @@ function finishRefresh(notice: string, reload = false) {
   }
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && filtersVisible.value) {
-    filtersVisible.value = false
-    const trigger = document.querySelector<HTMLButtonElement>('[data-testid="open-filters"]')
-    trigger?.focus()
-  }
-}
-
-let gsapRef: GsapInstance | null = null
-let scrollTriggerRef: ScrollTriggerInstance | null = null
-const motionCleanups: (() => void)[] = []
-
-function motionAllowed(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-async function initMotion() {
-  const root = rootEl.value
-  if (!motionAllowed() || !root) return
-  try {
-    const gsapModule = await import('gsap')
-    const scrollTriggerModule = await import('gsap/ScrollTrigger')
-    const gsap = gsapModule.gsap
-    const { ScrollTrigger } = scrollTriggerModule
-    gsap.registerPlugin(ScrollTrigger)
-    gsapRef = gsap
-    scrollTriggerRef = ScrollTrigger
-
-    const ctx = gsap.context(() => {
-      gsap
-        .timeline({ defaults: { ease: 'power3.out' } })
-        .fromTo('[data-hero-eyebrow]', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7 })
-        .fromTo(
-          '[data-hero-line]',
-          { y: 52, autoAlpha: 0 },
-          { y: 0, autoAlpha: 1, duration: 1, stagger: 0.14 },
-          '-=0.35',
-        )
-        .fromTo('[data-hero-lede]', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8 }, '-=0.55')
-        .fromTo(
-          '[data-hero-action]',
-          { y: 18, autoAlpha: 0 },
-          { y: 0, autoAlpha: 1, duration: 0.6, stagger: 0.1 },
-          '-=0.45',
-        )
-        .fromTo(
-          '[data-hero-float]',
-          { y: 70, autoAlpha: 0, rotate: 8 },
-          { y: 0, autoAlpha: 1, rotate: 0, duration: 1.1, stagger: 0.15 },
-          '-=0.9',
-        )
-    }, root)
-    motionCleanups.push(() => ctx.revert())
-
-    const heroSection = root.querySelector<HTMLElement>('.hero')
-    const floats = gsap.utils.toArray<HTMLElement>('[data-hero-float]')
-    if (heroSection && floats.length) {
-      heroSection.addEventListener('mousemove', (event) => {
-        const rect = heroSection.getBoundingClientRect()
-        const dx = (event.clientX - rect.left) / rect.width - 0.5
-        const dy = (event.clientY - rect.top) / rect.height - 0.5
-        floats.forEach((card, index) => {
-          gsap.to(card, {
-            x: dx * (20 + index * 12),
-            y: dy * (16 + index * 9),
-            duration: 1,
-            ease: 'power2.out',
-            overwrite: 'auto',
-          })
-        })
-      })
-    }
-
-    setupDynamicMotion()
-  } catch {
-    gsapRef = null
-    scrollTriggerRef = null
-  }
-}
-
-function setupDynamicMotion() {
-  const gsap = gsapRef
-  const ScrollTrigger = scrollTriggerRef
-  const root = rootEl.value
-  if (!gsap || !ScrollTrigger || !root) return
-
-  gsap.utils.toArray<HTMLElement>(root.querySelectorAll('[data-motion-card]')).forEach((card) => {
-    if (card.dataset.motionReady === '1') return
-    card.dataset.motionReady = '1'
-    const reveal = gsap.fromTo(
-      card,
-      { scale: 0.94, autoAlpha: 0 },
-      {
-        scale: 1,
-        autoAlpha: 1,
-        duration: 0.9,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: card, start: 'top 92%', toggleActions: 'play none none reverse' },
-      },
-    )
-    motionCleanups.push(() => {
-      reveal.scrollTrigger?.kill()
-      reveal.kill()
-    })
-    const image = card.querySelector('.repo-media-img')
-    if (image) {
-      const fade = gsap.to(image, {
-        opacity: 0.32,
-        ease: 'none',
-        scrollTrigger: { trigger: card, start: 'bottom 45%', end: 'bottom 8%', scrub: true },
-      })
-      motionCleanups.push(() => {
-        fade.scrollTrigger?.kill()
-        fade.kill()
-      })
-    }
-  })
-
-  const pinEl = root.querySelector<HTMLElement>('.movers-pin')
-  const listEl = root.querySelector<HTMLElement>('.movers-list')
-  if (
-    pinEl &&
-    listEl &&
-    pinEl.dataset.motionReady !== '1' &&
-    window.matchMedia('(min-width: 1024px)').matches
-  ) {
-    pinEl.dataset.motionReady = '1'
-    const pinTrigger = ScrollTrigger.create({
-      trigger: listEl,
-      start: 'top 180px',
-      end: 'bottom 75%',
-      pin: pinEl,
-      pinSpacing: false,
-      anticipatePin: 1,
-    })
-    motionCleanups.push(() => pinTrigger.kill())
-  }
-}
-
-watch(items, async () => {
-  await nextTick()
-  setupDynamicMotion()
-  scrollTriggerRef?.refresh()
-})
-
 onUnmounted(() => {
   refreshDisposed = true
   document.removeEventListener('keydown', onKeydown)
@@ -474,153 +391,117 @@ onUnmounted(() => {
     clearInterval(pollTimer)
     pollTimer = null
   }
-  while (motionCleanups.length) {
-    const cleanup = motionCleanups.pop()
-    cleanup?.()
-  }
-  gsapRef = null
-  scrollTriggerRef = null
 })
 </script>
 
 <template>
-  <div ref="rootEl" class="home">
-    <div v-if="filtersVisible" class="drawer-backdrop" data-testid="drawer-backdrop" @click="filtersVisible = false"></div>
-    <aside class="filter-drawer" :class="{ open: filtersVisible }" aria-hidden="false">
+  <div class="home">
+    <div
+      v-if="filtersVisible"
+      class="drawer-backdrop"
+      data-testid="drawer-backdrop"
+      @click="closeFilters()"
+    ></div>
+    <aside
+      ref="drawerEl"
+      class="filter-drawer"
+      :class="{ open: filtersVisible }"
+      :aria-hidden="!filtersVisible"
+      :inert="!filtersVisible ? true : undefined"
+      role="dialog"
+      aria-label="筛选条件"
+    >
       <FilterSidebar
         :model-value="{ category: filters.category, language: filters.language, minStars: filters.minStars }"
         :languages="languages"
-        @update:model-value="
-          (value) =>
-            updateFilters({ category: value.category, language: value.language, minStars: value.minStars })
-        "
-        @close="filtersVisible = false"
+        @update:model-value="onSidebarFilters"
+        @close="closeFilters()"
       />
     </aside>
 
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="hero-eyebrow" data-hero-eyebrow>GITHUB TRENDING · 每日采集 · 真实增量</p>
-        <h1 id="hero-title" class="hero-title">
-          <span class="hero-line" data-hero-line>把每一次 AI 脉冲</span>
-          <span class="hero-line" data-hero-line>
-            变成<span class="hero-inline-media" aria-hidden="true" :style="{ backgroundImage: `url(${inlineMediaUrl})` }"></span>可读的趋势
-          </span>
-        </h1>
-        <p class="hero-lede" data-hero-lede>
-          每天采集 GitHub Trending 日 / 周 / 月榜，过滤 Agent、Skill、MCP 与插件项目，
-          用真实的 Star 增量告诉你什么正在发生。
-        </p>
-        <div class="hero-actions">
-          <button
-            type="button"
-            class="cta-primary"
-            data-hero-action
-            data-testid="refresh-data"
-            :disabled="refreshing"
-            @click="onRefreshData"
-          >
-            <LoaderCircle v-if="refreshing" :size="17" class="spinner" aria-hidden="true" />
-            <RefreshCw v-else :size="17" aria-hidden="true" />
-            {{ refreshing ? '采集中…' : '刷新数据' }}
-          </button>
-          <button type="button" class="cta-ghost" data-hero-action @click="scrollToTrending">
-            浏览今日榜单
-          </button>
-        </div>
-        <p v-if="refreshNotice" class="hero-notice" role="status" data-testid="refresh-notice">
-          {{ refreshNotice }}
-        </p>
-      </div>
+    <section class="desk-head" aria-labelledby="desk-title">
+      <svg class="desk-pattern" viewBox="0 0 1200 240" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="desk-spectrum" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="currentColor" stop-opacity="0" />
+            <stop offset="0.22" stop-color="currentColor" stop-opacity="0.28" />
+            <stop offset="0.58" stop-color="currentColor" stop-opacity="0.7" />
+            <stop offset="1" stop-color="currentColor" stop-opacity="0.12" />
+          </linearGradient>
+        </defs>
+        <polyline
+          v-for="(line, index) in spectrumLines"
+          :key="index"
+          :points="line"
+          fill="none"
+          stroke="url(#desk-spectrum)"
+          stroke-width="1"
+        />
+      </svg>
 
-      <div class="hero-visual" aria-hidden="true">
-        <template v-if="heroCards.length">
-          <article
-            v-for="(repo, index) in heroCards"
-            :key="repo.id"
-            class="hero-float-card"
-            :class="`float-${index}`"
-            data-hero-float
-          >
-            <img
-              :src="heroCoverUrl(repo.owner, repo.name)"
-              alt=""
-              loading="lazy"
-              decoding="async"
-              @error="onHeroCoverError($event, repo.owner, repo.name)"
-            />
-            <div class="float-body">
-              <span class="float-name">{{ repo.name }}</span>
-              <span class="float-growth">{{ formatSigned(repo.daily_stars) }} 今日</span>
-            </div>
-          </article>
-        </template>
-        <template v-else>
-          <article v-for="n in 3" :key="n" class="hero-float-card" :class="`float-${n - 1}`" data-hero-float>
-            <div class="float-skeleton"></div>
-          </article>
-        </template>
-      </div>
-    </section>
-
-    <section class="stats-strip" aria-label="数据概览">
-      <div class="section-inner stats-grid">
-        <div class="stat-cell">
-          <span class="stat-value">{{ stats.total_repositories }}</span>
-          <span class="stat-label">追踪仓库</span>
-        </div>
-        <div class="stat-cell">
-          <span class="stat-value">{{ stats.positive_growth_today }}</span>
-          <span class="stat-label">今日正增长</span>
-        </div>
-        <div class="stat-cell">
-          <span class="stat-value">{{ languages.length }}</span>
-          <span class="stat-label">覆盖语言</span>
-        </div>
-        <div class="stat-cell">
-          <span class="stat-value is-time">{{ formatShortTime(lastCollectionAt) }}</span>
-          <span class="stat-label">最近采集</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="section category-section" aria-label="按分类探索">
-      <div class="section-inner">
-        <header class="section-head">
-          <h2 class="section-title">按分类进入</h2>
-          <p class="section-caption">把浩瀚的 AI 生态切成四条清晰的入口</p>
-        </header>
-        <div class="accordion" role="group" aria-label="分类筛选">
-          <button
-            v-for="slice in CATEGORY_SLICES"
-            :key="slice.value || 'all'"
-            type="button"
-            class="accordion-slice"
-            :class="{ 'is-active': filters.category === slice.value }"
-            :aria-pressed="filters.category === slice.value"
-            :style="{ backgroundImage: `url(${categoryMedia(slice.value)})` }"
-            @click="updateFilters({ category: slice.value })"
-          >
-            <span class="slice-shade" aria-hidden="true"></span>
-            <span class="slice-content">
-              <span class="slice-label">{{ slice.label }}</span>
-              <span class="slice-caption">{{ slice.caption }}</span>
-            </span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <section id="trending" class="section trending-section" aria-labelledby="trending-title">
-      <div class="section-inner">
-        <header class="section-head">
-          <h2 id="trending-title" class="section-title">今日榜单</h2>
-          <p class="section-caption">
-            共 {{ total }} 个仓库 · 最近采集 {{ formatShortTime(lastCollectionAt) }}
+      <div class="shell desk-head-inner">
+        <div class="desk-intro">
+          <p class="desk-kicker">
+            <span class="kicker-mark" aria-hidden="true"></span>
+            趋势编辑台 · GITHUB TRENDING
           </p>
-        </header>
+          <h1 id="desk-title" class="desk-title">今日 AI 项目榜</h1>
+          <p class="desk-lede">追踪 Agent、Skill、MCP 与插件的真实 Star 增量。</p>
+        </div>
 
-        <div class="trending-toolbar">
+        <div class="desk-ops">
+          <dl class="desk-stats" aria-label="数据概览">
+            <div class="stat-cell">
+              <dt class="stat-label">追踪仓库</dt>
+              <dd class="stat-value">{{ stats ? stats.total_repositories : '--' }}</dd>
+            </div>
+            <div class="stat-cell">
+              <dt class="stat-label">今日正增长</dt>
+              <dd class="stat-value">{{ stats ? stats.positive_growth_today : '--' }}</dd>
+            </div>
+            <div class="stat-cell">
+              <dt class="stat-label">覆盖语言</dt>
+              <dd class="stat-value">{{ languagesCount ?? '--' }}</dd>
+            </div>
+            <div class="stat-cell">
+              <dt class="stat-label">最近采集</dt>
+              <dd class="stat-value is-time">{{ formatShortTime(lastCollectionAt) }}</dd>
+            </div>
+          </dl>
+
+          <div class="desk-actions">
+            <button
+              type="button"
+              class="cta-primary"
+              data-testid="refresh-data"
+              :disabled="refreshing"
+              @click="onRefreshData"
+            >
+              <LoaderCircle v-if="refreshing" :size="16" class="spinner" aria-hidden="true" />
+              <RefreshCw v-else :size="16" aria-hidden="true" />
+              {{ refreshing ? '采集中…' : '刷新数据' }}
+            </button>
+            <p v-if="refreshNotice" class="desk-notice" role="status" data-testid="refresh-notice">
+              {{ refreshNotice }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="trending" class="board" aria-labelledby="trending-title">
+      <div class="shell">
+        <header class="board-head">
+          <div class="board-heading">
+            <h2 id="trending-title" class="board-title" tabindex="-1">今日榜单</h2>
+            <p class="board-caption">
+              <template v-if="error">暂时无法读取仓库数据</template>
+              <template v-else-if="initialLoading">正在读取榜单…</template>
+              <template v-else>
+                共 {{ total }} 个仓库 · 最近采集 {{ formatShortTime(lastCollectionAt) }}
+              </template>
+            </p>
+          </div>
           <div class="sort-tabs" role="tablist" aria-label="排序方式">
             <button
               v-for="tab in SORT_TABS"
@@ -636,6 +517,24 @@ onUnmounted(() => {
               {{ tab.label }}
             </button>
           </div>
+        </header>
+
+        <div class="board-controls">
+          <div class="category-row" role="group" aria-label="分类筛选">
+            <button
+              v-for="slice in CATEGORY_SLICES"
+              :key="slice.value || 'all'"
+              type="button"
+              class="category-chip"
+              :class="{ active: filters.category === slice.value }"
+              :aria-pressed="filters.category === slice.value"
+              :data-testid="`inline-category-${(slice.value || 'all').toLowerCase()}`"
+              @click="updateFilters({ category: slice.value })"
+            >
+              {{ slice.label }}
+            </button>
+          </div>
+
           <div class="toolbar-filters">
             <select
               class="toolbar-select"
@@ -681,7 +580,9 @@ onUnmounted(() => {
               type="button"
               class="mobile-filter-button"
               data-testid="open-filters"
-              @click="filtersVisible = true"
+              aria-haspopup="dialog"
+              :aria-expanded="filtersVisible"
+              @click="openFilters"
             >
               筛选
             </button>
@@ -707,21 +608,20 @@ onUnmounted(() => {
         />
 
         <template v-else>
-          <div class="bento" :class="{ 'is-loading': loading }" role="list">
+          <div class="ranking-list" :class="{ 'is-loading': loading }" role="list">
             <RepositoryListItem
               v-for="(repo, index) in items"
               :key="repo.id"
               :repo="repo"
               :rank="(page - 1) * pageSize + index + 1"
-              :class="cardSpan(index)"
-              data-motion-card
+              :class="{ 'is-lead': index < 3 }"
             />
           </div>
           <nav v-if="totalPages() > 1" class="pagination" aria-label="分页">
             <button
               type="button"
               class="page-button"
-              :disabled="page <= 1"
+              :disabled="loading || page <= 1"
               aria-label="上一页"
               @click="goToPage(page - 1)"
             >
@@ -731,7 +631,7 @@ onUnmounted(() => {
             <button
               type="button"
               class="page-button"
-              :disabled="page >= totalPages()"
+              :disabled="loading || page >= totalPages()"
               aria-label="下一页"
               @click="goToPage(page + 1)"
             >
@@ -743,14 +643,12 @@ onUnmounted(() => {
     </section>
 
     <section v-if="movers.length" class="section movers-section" aria-labelledby="movers-title">
-      <div class="section-inner movers-layout">
-        <div class="movers-pin">
-          <h2 id="movers-title" class="section-title">
-            增长最快
-            <em>此刻正在发生</em>
-          </h2>
+      <div class="shell movers-layout">
+        <div class="movers-intro">
+          <p class="section-kicker">MOVERS</p>
+          <h2 id="movers-title" class="section-title">增长最快</h2>
           <p class="section-caption">
-            按当前排序取前十，滚动查看今天的脉冲信号。每一项都可以点进仓库详情，看到 30 天趋势曲线。
+            按当前排序取前十。点进仓库详情，可以查看 30 天 Star 曲线与项目介绍。
           </p>
         </div>
         <ol class="movers-list">
@@ -770,28 +668,48 @@ onUnmounted(() => {
     </section>
 
     <section v-if="currentSignal" class="section signals-section" aria-label="趋势信号">
-      <div class="section-inner signals-layout">
-        <div class="signals-visual" aria-hidden="true">
-          <div
-            v-for="(signal, index) in signals.slice(0, 3)"
-            :key="signal.id"
-            class="signal-portrait"
-            :class="{ 'is-current': index === signalIndex % 3 }"
-            :style="{ backgroundImage: `url(${repoAvatarUrl(signal.owner, 600)})` }"
-          ></div>
-        </div>
-        <div class="signals-copy">
-          <p class="signals-eyebrow">SIGNAL FROM THE TRENDING</p>
+      <div class="shell">
+        <div class="signals-panel">
+          <div class="signals-head">
+            <p class="signals-eyebrow">TRENDING SIGNAL · 榜单信号</p>
+            <div class="signal-controls">
+              <span class="signal-count">{{ signalIndex + 1 }} / {{ signals.length }}</span>
+              <button type="button" aria-label="上一条信号" :disabled="signals.length < 2" @click="prevSignal">
+                <ArrowLeft :size="16" aria-hidden="true" />
+              </button>
+              <button type="button" aria-label="下一条信号" :disabled="signals.length < 2" @click="nextSignal">
+                <ArrowRight :size="16" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
           <blockquote class="signal-quote">{{ currentSignal.description }}</blockquote>
-          <p class="signal-author">{{ currentSignal.owner }}/{{ currentSignal.name }}</p>
-          <div class="signal-controls">
-            <button type="button" aria-label="上一条信号" :disabled="signals.length < 2" @click="prevSignal">
-              <ArrowLeft :size="17" aria-hidden="true" />
+
+          <div class="signal-foot">
+            <RouterLink
+              class="signal-author"
+              :to="`/repositories/${encodeURIComponent(currentSignal.owner)}/${encodeURIComponent(currentSignal.name)}`"
+            >
+              {{ currentSignal.owner }}/{{ currentSignal.name }}
+            </RouterLink>
+            <span class="signal-metrics">
+              今日 {{ formatSigned(currentSignal.daily_stars) }} · {{ currentSignal.stars_count.toLocaleString('en-US') }} stars
+            </span>
+          </div>
+
+          <div class="signal-index" role="group" aria-label="选择信号">
+            <button
+              v-for="(signal, index) in signals"
+              :key="signal.id"
+              type="button"
+              class="signal-index-button"
+              :class="{ active: index === signalIndex }"
+              :aria-label="`查看第 ${index + 1} 条信号：${signal.owner}/${signal.name}`"
+              :aria-pressed="index === signalIndex"
+              @click="signalIndex = index"
+            >
+              {{ String(index + 1).padStart(2, '0') }}
             </button>
-            <button type="button" aria-label="下一条信号" :disabled="signals.length < 2" @click="nextSignal">
-              <ArrowRight :size="17" aria-hidden="true" />
-            </button>
-            <span class="signal-count">{{ signalIndex + 1 }} / {{ signals.length }}</span>
           </div>
         </div>
       </div>
@@ -802,159 +720,171 @@ onUnmounted(() => {
 <style scoped>
 .home {
   position: relative;
-  padding-top: 92px;
+  padding-bottom: 40px;
 }
 
-.section-inner {
-  width: min(1200px, calc(100% - 48px));
+.shell {
+  width: min(1240px, calc(100% - 48px));
   margin: 0 auto;
 }
 
-.section {
+.desk-head {
   position: relative;
-  padding: clamp(96px, 11vw, 176px) 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-canvas);
 }
 
-.section-head {
+.desk-pattern {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--color-accent);
+  opacity: 0.5;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 26%, #000 74%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 26%, #000 74%, transparent);
+}
+
+[data-theme='light'] .desk-pattern {
+  opacity: 0.38;
+}
+
+.desk-head-inner {
+  position: relative;
+  z-index: 1;
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 40px;
+  gap: 28px;
+  padding: 34px 0 28px;
 }
 
-.section-title {
+.desk-intro {
+  min-width: 0;
+}
+
+.desk-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.kicker-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+
+.desk-title {
+  margin-top: 10px;
   font-family: var(--font-display);
-  font-size: clamp(1.9rem, 3.6vw, 3.1rem);
-  font-weight: 900;
-  line-height: 1.06;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.75rem, 2.8vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
 }
 
-.section-title em {
-  display: block;
-  margin-top: 6px;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 0.62em;
-  color: var(--color-accent);
-}
-
-.section-caption {
-  max-width: 420px;
+.desk-lede {
+  max-width: 560px;
+  margin-top: 8px;
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 1.7;
 }
 
-.hero {
-  position: relative;
-  width: min(1200px, calc(100% - 48px));
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
-  align-items: center;
-  gap: 48px;
-  min-height: calc(100vh - 92px);
-  padding: 40px 0 80px;
-}
-
-.hero-copy {
-  position: relative;
-  z-index: 2;
-  max-width: 720px;
-}
-
-.hero-eyebrow {
-  margin-bottom: 22px;
-  color: var(--color-accent);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.24em;
-}
-
-.hero-title {
-  font-family: var(--font-display);
-  font-size: clamp(2.4rem, 4vw, 4rem);
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-}
-
-.hero-line {
-  display: block;
-}
-
-.hero-inline-media {
-  display: inline-block;
-  width: clamp(64px, 6.2vw, 100px);
-  height: clamp(34px, 3.3vw, 54px);
-  margin: 0 10px;
-  border-radius: 999px;
-  background-size: cover;
-  background-position: center;
-  filter: grayscale(0.2) contrast(1.1) brightness(0.92);
-  vertical-align: middle;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-}
-
-.hero-lede {
-  max-width: 560px;
-  margin-top: 26px;
-  color: var(--color-text-secondary);
-  font-size: clamp(0.95rem, 1.2vw, 1.1rem);
-  line-height: 1.75;
-}
-
-.hero-actions {
+.desk-ops {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 14px;
-  margin-top: 36px;
+  flex: 0 0 auto;
 }
 
-.cta-primary,
-.cta-ghost {
-  display: inline-flex;
+.desk-stats {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--surface-glass);
+}
+
+.stat-cell {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  min-width: 96px;
+  padding: 10px 14px;
+  border-right: 1px solid var(--color-border);
+}
+
+.stat-cell:last-child {
+  border-right: 0;
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-value.is-time {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 24px;
+}
+
+.stat-label {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.desk-actions {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 0 30px;
-  border-radius: var(--radius-button);
-  font-size: 15px;
-  font-weight: 700;
-  transition: transform 240ms ease, background 240ms ease, border-color 240ms ease;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px 12px;
 }
 
 .cta-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
   border: 0;
+  border-radius: 9px;
   background: var(--color-accent-emphasis);
   color: var(--color-accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: opacity 160ms ease;
 }
 
 .cta-primary:hover:not(:disabled) {
-  transform: translateY(-3px);
-  box-shadow: 0 22px 50px var(--color-glow);
+  opacity: 0.88;
 }
 
 .cta-primary:disabled {
-  opacity: 0.7;
+  opacity: 0.72;
   cursor: wait;
-}
-
-.cta-ghost {
-  border: 1px solid var(--color-border-strong);
-  background: var(--surface-glass);
-  color: var(--color-text-primary);
-}
-
-.cta-ghost:hover {
-  border-color: var(--color-accent);
-  transform: translateY(-3px);
 }
 
 .spinner {
@@ -967,278 +897,75 @@ onUnmounted(() => {
   }
 }
 
-.hero-notice {
-  margin-top: 20px;
-  padding: 12px 18px;
+.desk-notice {
+  max-width: 320px;
+  padding: 7px 11px;
   border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: var(--surface-glass);
+  border-radius: 8px;
+  background: var(--color-bg);
   color: var(--color-text-secondary);
-  font-size: 13px;
-}
-
-.hero-visual {
-  position: relative;
-  z-index: 1;
-  height: 480px;
-}
-
-.hero-float-card {
-  position: absolute;
-  width: min(300px, 68%);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 24px;
-  background: var(--color-canvas);
-  overflow: hidden;
-  box-shadow: 0 44px 90px rgba(0, 0, 0, 0.5);
-  animation: float-in 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.float-0 {
-  top: 6%;
-  right: 4%;
-  width: min(330px, 74%);
-  z-index: 3;
-}
-
-.float-1 {
-  top: 44%;
-  left: 0;
-  z-index: 2;
-  transform: rotate(-4deg);
-  animation-delay: 120ms;
-}
-
-.float-2 {
-  top: 68%;
-  right: 14%;
-  z-index: 1;
-  transform: rotate(3deg);
-  animation-delay: 240ms;
-}
-
-.hero-float-card img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  filter: grayscale(0.3) contrast(1.06) brightness(0.9);
-}
-
-[data-theme='dark'] .hero-float-card img {
-  filter: grayscale(0.3) contrast(1.02) brightness(0.74);
-}
-
-.float-skeleton {
-  aspect-ratio: 16 / 9;
-  background: var(--color-skeleton);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-.float-body {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px;
-}
-
-.float-name {
-  font-size: 13px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.float-growth {
-  flex: 0 0 auto;
-  color: var(--color-accent);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-@keyframes float-in {
-  from {
-    opacity: 0;
-    transform: translateY(40px) rotate(6deg);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) rotate(0);
-  }
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.4;
-  }
-}
-
-.stats-strip {
-  position: relative;
-  padding: 8px 0 0;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.stat-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 34px 28px;
-  border-right: 1px solid var(--color-border);
-}
-
-.stat-cell:last-child {
-  border-right: 0;
-}
-
-.stat-value {
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 3.4vw, 3rem);
-  font-weight: 900;
-  letter-spacing: -0.03em;
-}
-
-.stat-value.is-time {
-  font-size: clamp(1.2rem, 2vw, 1.7rem);
-  padding: 10px 0;
-}
-
-.stat-label {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.accordion {
-  display: flex;
-  gap: 10px;
-  height: 420px;
-}
-
-.accordion-slice {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 24px;
-  background-size: cover;
-  background-position: center;
-  overflow: hidden;
-  transition: flex 600ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease;
-}
-
-.accordion-slice:hover,
-.accordion-slice.is-active {
-  flex: 3.4;
-  border-color: var(--color-border-strong);
-}
-
-.slice-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(5, 8, 11, 0.3) 0%, rgba(5, 8, 11, 0.82) 100%);
-  transition: background 400ms ease;
-}
-
-.accordion-slice:hover .slice-shade,
-.accordion-slice.is-active .slice-shade {
-  background: linear-gradient(180deg, rgba(5, 8, 11, 0.16) 0%, rgba(5, 8, 11, 0.72) 100%);
-}
-
-.accordion-slice.is-active .slice-shade {
-  background: linear-gradient(180deg, rgba(5, 8, 11, 0.1) 0%, rgba(11, 18, 6, 0.82) 100%);
-}
-
-.slice-content {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 26px 22px;
-  text-align: left;
-}
-
-.slice-label {
-  font-family: var(--font-display);
-  font-size: clamp(1.4rem, 2.2vw, 2rem);
-  font-weight: 900;
-  color: #ffffff;
-  letter-spacing: -0.02em;
-}
-
-.accordion-slice.is-active .slice-label {
-  color: var(--color-accent);
-}
-
-.slice-caption {
-  max-width: 240px;
-  color: rgba(255, 255, 255, 0.66);
   font-size: 12px;
   line-height: 1.5;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 400ms ease 120ms, transform 400ms ease 120ms;
 }
 
-.accordion-slice:hover .slice-caption,
-.accordion-slice.is-active .slice-caption {
-  opacity: 1;
-  transform: translateY(0);
+.board {
+  padding: 28px 0 8px;
+  scroll-margin-top: 76px;
 }
 
-.trending-section {
-  scroll-margin-top: 96px;
-}
-
-.trending-toolbar {
+.board-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 34px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
-  background: var(--surface-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  gap: 14px 20px;
+  margin-bottom: 16px;
+}
+
+.board-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2vw, 1.65rem);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-text-primary);
+}
+
+.board-title:focus {
+  outline: none;
+}
+
+.board-title:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 4px;
+}
+
+.board-caption {
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
 }
 
 .sort-tabs {
   display: inline-flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--surface-glass);
 }
 
 .sort-tab {
-  min-height: 40px;
-  padding: 0 18px;
+  min-height: 34px;
+  padding: 0 13px;
   border: 0;
-  border-radius: var(--radius-button);
+  border-radius: 7px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  transition: background 220ms ease, color 220ms ease;
+  white-space: nowrap;
+  transition: background 160ms ease, color 160ms ease;
 }
 
 .sort-tab:hover {
@@ -1251,106 +978,171 @@ onUnmounted(() => {
   color: var(--color-accent-ink);
 }
 
+.board-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 0 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.category-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.category-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+
+.category-chip:hover {
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.category-chip.active {
+  border-color: var(--color-border-strong);
+  background: var(--surface-glass-strong);
+  color: var(--color-accent);
+}
+
 .toolbar-filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .toolbar-select {
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 36px;
+  padding: 0 10px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
+  border-radius: 8px;
   background: var(--color-canvas);
   color: var(--color-text-primary);
-  font-size: 12px;
+  font-size: 12.5px;
+  max-width: 170px;
+}
+
+.toolbar-select:hover {
+  border-color: var(--color-border-strong);
 }
 
 .toolbar-select:focus {
   outline: none;
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .toolbar-reset {
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
   background: transparent;
-  color: var(--color-accent);
-  font-size: 12px;
+  color: var(--color-text-primary);
+  font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .toolbar-reset:hover {
   border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .mobile-filter-button {
   display: none;
-  min-height: 40px;
-  padding: 0 18px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
   background: transparent;
-  color: var(--color-accent);
-  font-size: 12px;
+  color: var(--color-text-primary);
+  font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.bento {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-flow: dense;
-  gap: 16px;
-  transition: opacity 300ms ease;
+.mobile-filter-button:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
-.bento.is-loading {
+.ranking-list {
+  border-top: 1px solid var(--color-border);
+  transition: opacity 180ms ease;
+}
+
+.ranking-list.is-loading {
   opacity: 0.55;
 }
 
-.span-3 {
-  grid-column: span 3;
+.ranking-list :deep(.repo-card) {
+  animation: row-in 240ms ease-out both;
 }
 
-.span-4 {
-  grid-column: span 4;
+.ranking-list :deep(.repo-card:nth-child(2)) {
+  animation-delay: 30ms;
 }
 
-.span-6 {
-  grid-column: span 6;
+.ranking-list :deep(.repo-card:nth-child(3)) {
+  animation-delay: 60ms;
 }
 
-.span-12 {
-  grid-column: span 12;
+.ranking-list :deep(.repo-card:nth-child(n + 4)) {
+  animation-delay: 80ms;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .pagination {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  padding: 56px 0 0;
+  gap: 16px;
+  padding: 28px 0 0;
 }
 
 .page-button {
-  min-height: 44px;
-  padding: 0 24px;
+  min-height: 40px;
+  padding: 0 18px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
-  background: var(--surface-glass);
+  border-radius: 8px;
+  background: transparent;
   color: var(--color-text-primary);
   font-size: 13px;
   font-weight: 600;
-  transition: border-color 200ms ease, transform 200ms ease;
+  white-space: nowrap;
+  transition: border-color 160ms ease;
 }
 
 .page-button:hover:not(:disabled) {
   border-color: var(--color-accent);
-  transform: translateY(-2px);
 }
 
 .page-button:disabled {
@@ -1361,17 +1153,45 @@ onUnmounted(() => {
 .page-info {
   color: var(--color-text-secondary);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.section {
+  padding: 56px 0 0;
+}
+
+.section-kicker {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.section-title {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--color-text-primary);
+}
+
+.section-caption {
+  max-width: 380px;
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
 }
 
 .movers-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(40px, 6vw, 96px);
+  grid-template-columns: minmax(240px, 0.72fr) minmax(0, 1.28fr);
+  gap: clamp(28px, 5vw, 72px);
   align-items: start;
-}
-
-.movers-pin .section-caption {
-  margin-top: 20px;
+  padding-top: 28px;
+  border-top: 1px solid var(--color-border);
 }
 
 .movers-list {
@@ -1384,24 +1204,24 @@ onUnmounted(() => {
 .mover-row {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 20px 6px;
+  gap: 14px;
+  padding: 12px 4px;
   border-bottom: 1px solid var(--color-border);
-  transition: background 240ms ease, padding-left 240ms ease;
+  transition: background 160ms ease;
 }
 
 .mover-row:hover {
   background: var(--surface-glass);
-  padding-left: 14px;
 }
 
 .mover-rank {
   flex: 0 0 auto;
-  width: 34px;
+  width: 28px;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .mover-row:nth-child(-n + 3) .mover-rank {
@@ -1414,8 +1234,9 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text-primary);
 }
 
 .mover-name:hover {
@@ -1424,67 +1245,29 @@ onUnmounted(() => {
 
 .mover-value {
   flex: 0 0 auto;
-  min-width: 64px;
+  min-width: 62px;
   text-align: right;
   color: var(--color-accent);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.signals-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.15fr);
-  gap: clamp(40px, 6vw, 96px);
-  align-items: center;
-}
-
-.signals-visual {
-  position: relative;
-  height: 420px;
-}
-
-.signal-portrait {
-  position: absolute;
-  width: 62%;
-  aspect-ratio: 3 / 4;
-  border-radius: 26px;
-  background-size: cover;
-  background-position: center;
-  filter: grayscale(0.55) contrast(1.1) brightness(0.85);
+.signals-panel {
+  padding: 26px 28px 22px;
   border: 1px solid var(--color-border);
-  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease, filter 500ms ease;
+  border-left: 3px solid var(--color-accent);
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--surface-glass), transparent 62%), var(--color-canvas);
 }
 
-.signal-portrait:nth-child(1) {
-  top: 0;
-  left: 0;
-  z-index: 3;
-}
-
-.signal-portrait:nth-child(2) {
-  top: 18%;
-  left: 24%;
-  z-index: 2;
-  opacity: 0.72;
-}
-
-.signal-portrait:nth-child(3) {
-  top: 36%;
-  left: 48%;
-  z-index: 1;
-  opacity: 0.45;
-}
-
-.signal-portrait.is-current {
-  transform: translateY(-10px);
-  filter: grayscale(0.15) contrast(1.06) brightness(0.95);
-}
-
-.signals-copy {
+.signals-head {
   display: flex;
-  flex-direction: column;
-  gap: 22px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .signals-eyebrow {
@@ -1492,15 +1275,54 @@ onUnmounted(() => {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.08em;
+}
+
+.signal-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.signal-count {
+  margin-right: 4px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.signal-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  transition: border-color 160ms ease;
+}
+
+.signal-controls button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.signal-controls button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .signal-quote {
+  max-width: 900px;
+  margin-top: 16px;
   font-family: var(--font-display);
-  font-size: clamp(1.35rem, 2.4vw, 2rem);
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .signal-quote::before {
@@ -1513,45 +1335,64 @@ onUnmounted(() => {
   color: var(--color-accent);
 }
 
+.signal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  margin-top: 16px;
+}
+
 .signal-author {
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   font-family: var(--font-mono);
   font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.signal-controls {
+.signal-author:hover {
+  color: var(--color-accent);
+}
+
+.signal-metrics {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.signal-index {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
 }
 
-.signal-controls button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--surface-glass);
-  color: var(--color-text-primary);
-  transition: border-color 200ms ease, transform 200ms ease;
-}
-
-.signal-controls button:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  transform: translateY(-2px);
-}
-
-.signal-controls button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.signal-count {
+.signal-index-button {
+  min-width: 36px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.signal-index-button:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+
+.signal-index-button.active {
+  border-color: var(--color-border-strong);
+  background: var(--surface-glass-strong);
+  color: var(--color-accent);
 }
 
 .filter-drawer {
@@ -1562,62 +1403,111 @@ onUnmounted(() => {
   display: none;
 }
 
-@media (max-width: 1180px) {
-  .bento .span-6 {
-    grid-column: span 12;
-  }
-
-  .bento .span-4 {
-    grid-column: span 6;
-  }
-
-  .bento .span-3 {
-    grid-column: span 6;
-  }
-}
-
-@media (max-width: 1024px) {
-  .hero {
-    grid-template-columns: 1fr;
-    min-height: 0;
-    padding: 24px 0 60px;
-  }
-
-  .hero-visual {
-    height: 380px;
-  }
-
-  .accordion {
-    height: auto;
+@media (max-width: 1040px) {
+  .desk-head-inner {
     flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 26px 0 22px;
   }
 
-  .accordion-slice {
-    min-height: 120px;
+  .desk-ops {
+    align-items: flex-start;
+    width: 100%;
   }
 
-  .accordion-slice:hover,
-  .accordion-slice.is-active {
-    flex: 1;
-  }
-
-  .movers-layout,
-  .signals-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .signals-visual {
-    height: 320px;
+  .desk-stats {
+    flex-wrap: wrap;
   }
 }
 
 @media (max-width: 860px) {
-  .home {
-    padding-top: 148px;
+  .shell {
+    width: calc(100% - 32px);
   }
 
-  .trending-toolbar {
-    border-radius: 24px;
+  .desk-head-inner {
+    padding: 16px 0 14px;
+    gap: 12px;
+  }
+
+  .desk-pattern {
+    inset: 0 0 auto 0;
+    height: 96px;
+    opacity: 0.22;
+    transform: translateY(-4px);
+    mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 68%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 68%, transparent);
+  }
+
+  .desk-title {
+    margin-top: 8px;
+  }
+
+  .desk-ops {
+    gap: 10px;
+  }
+
+  .desk-stats {
+    width: 100%;
+  }
+
+  .stat-cell {
+    flex: 1 1 50%;
+    min-width: 0;
+    padding: 7px 11px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .stat-value {
+    font-size: 18px;
+  }
+
+  .stat-cell:nth-child(odd) {
+    border-right: 1px solid var(--color-border);
+  }
+
+  .stat-cell:nth-child(n + 3) {
+    border-bottom: 0;
+  }
+
+  .desk-actions {
+    justify-content: flex-start;
+  }
+
+  .board {
+    padding-top: 18px;
+    scroll-margin-top: 12px;
+  }
+
+  .board-head {
+    margin-bottom: 12px;
+  }
+
+  .sort-tabs {
+    width: 100%;
+  }
+
+  .sort-tab {
+    flex: 1 1 0;
+    padding: 0 6px;
+  }
+
+  .board-controls {
+    padding: 8px 0 12px;
+    align-items: center;
+  }
+
+  .category-row {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .toolbar-filters {
+    flex: 0 0 auto;
+    width: auto;
+    margin-left: auto;
   }
 
   .toolbar-filters .toolbar-select {
@@ -1627,44 +1517,17 @@ onUnmounted(() => {
   .mobile-filter-button {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
   }
 
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .movers-layout {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding-top: 20px;
   }
 
-  .stat-cell {
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .stat-cell:nth-child(2n) {
-    border-right: 0;
-  }
-
-  .stat-cell:nth-child(n + 3) {
-    border-bottom: 0;
-  }
-}
-
-@media (max-width: 640px) {
-  .section-inner,
-  .hero {
-    width: calc(100% - 32px);
-  }
-
-  .bento {
-    gap: 12px;
-  }
-
-  .bento .span-6,
-  .bento .span-4,
-  .bento .span-3,
-  .bento .span-12 {
-    grid-column: span 12;
-  }
-
-  .hero-visual {
-    height: 320px;
+  .signals-panel {
+    padding: 20px 18px 18px;
   }
 
   .filter-drawer {
@@ -1673,30 +1536,85 @@ onUnmounted(() => {
     top: 0;
     bottom: 0;
     left: 0;
-    z-index: 70;
-    width: 300px;
-    max-width: 86vw;
-    padding: 24px 20px;
-    background: var(--color-canvas);
+    z-index: 100;
+    width: 320px;
+    max-width: 88vw;
+    padding: 20px 18px;
     border-right: 1px solid var(--color-border);
-    box-shadow: 0 0 80px rgba(0, 0, 0, 0.5);
-    transform: translateX(-102%);
-    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    background: var(--color-canvas);
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.28);
     overflow-y: auto;
+    transform: translateX(-104%);
+    visibility: hidden;
+    transition: transform 220ms ease, visibility 0s linear 220ms;
   }
 
   .filter-drawer.open {
-    transform: translateX(0);
+    transform: none;
+    visibility: visible;
+    transition: transform 220ms ease, visibility 0s;
   }
 
   .drawer-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 69;
+    z-index: 99;
     display: block;
-    background: rgba(3, 5, 8, 0.6);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: rgba(4, 6, 5, 0.55);
+  }
+}
+
+@media (max-width: 640px) {
+  .desk-title {
+    font-size: 1.6rem;
+  }
+
+  .desk-lede {
+    font-size: 12.5px;
+  }
+
+  .sort-tab {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+
+  .category-chip {
+    padding: 0 10px;
+  }
+
+  .section {
+    padding-top: 40px;
+  }
+
+  .mover-row {
+    gap: 10px;
+  }
+
+  .mover-row :deep(.sparkline) {
+    width: 72px;
+  }
+
+  .signals-head {
+    align-items: flex-start;
+  }
+
+  .signal-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ranking-list :deep(.repo-card) {
+    animation: none;
+  }
+
+  .spinner {
+    animation: none;
+  }
+
+  .filter-drawer {
+    transition: none;
   }
 }
 </style>

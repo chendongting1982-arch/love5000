@@ -30,9 +30,9 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ logs }) => {
 
   const getStatusColor = (status: number | null) => {
     if (!status) return 'var(--text-muted)';
-    if (status >= 200 && status < 300) return '#10b981'; // Green
-    if (status >= 300 && status < 400) return '#3b82f6'; // Blue
-    if (status >= 400) return '#ef4444'; // Red
+    if (status >= 200 && status < 300) return 'var(--accent-success)';
+    if (status >= 300 && status < 400) return 'var(--accent-primary)';
+    if (status >= 400) return 'var(--accent-error)';
     return 'var(--text-primary)';
   };
 
@@ -73,7 +73,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ logs }) => {
               border: '1px solid var(--border-light)',
               borderRadius: 'var(--radius-md)',
               padding: '8px 12px 8px 32px',
-              color: '#fff',
+              color: 'var(--text-primary)',
               fontSize: '13px',
               fontFamily: 'var(--font-mono)'
             }}
@@ -108,11 +108,11 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ logs }) => {
       {/* Main split display */}
       <div style={{ display: 'grid', gridTemplateRows: selectedLog ? '1fr 220px' : '1fr', flex: 1, overflow: 'hidden', gap: '8px' }}>
         {/* Table View */}
-        <div style={{ overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', background: 'rgba(0,0,0,0.1)' }}>
+        <div style={{ overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', background: 'rgba(7,11,17,0.45)' }}>
           {filteredLogs.length > 0 ? (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', fontFamily: 'var(--font-mono)' }}>
               <thead>
-                <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', textAlign: 'left' }}>
+                <tr style={{ background: 'rgba(148,178,214,0.04)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', textAlign: 'left' }}>
                   <th style={{ padding: '8px 10px' }}>名称</th>
                   <th style={{ padding: '8px 10px' }}>方法</th>
                   <th style={{ padding: '8px 10px' }}>状态</th>
@@ -126,7 +126,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ logs }) => {
                     key={log.id} 
                     onClick={() => setSelectedLog(log)}
                     style={{
-                      borderBottom: '1px solid rgba(255,255,255,0.04)',
+                      borderBottom: '1px solid var(--border-light)',
                       cursor: 'pointer',
                       background: selectedLog?.id === log.id ? 'var(--bg-panel-hover)' : 'transparent',
                       transition: 'background 0.1s'
@@ -160,7 +160,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ logs }) => {
         {selectedLog && (
           <div style={{ display: 'flex', flexDirection: 'column', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', background: 'var(--bg-panel)', overflow: 'hidden' }}>
             {/* Header of detail panel */}
-            <div style={{ display: 'flex', alignItems: 'center', justifySelf: 'stretch', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', background: 'rgba(255,255,255,0.02)', padding: '0 8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifySelf: 'stretch', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', background: 'rgba(148,178,214,0.04)', padding: '0 8px' }}>
               <div style={{ display: 'flex' }}>
                 <button
                   onClick={() => setDetailTab('headers')}

@@ -31,9 +31,9 @@ function setupHeroVideo() {
 function setupSceneContent() {
     var title = document.querySelector("#hero-title");
     var statement = document.querySelector(".hero-statement");
-    var badgeCopy = document.querySelector(".hero-badge-copy");
     var docks = Array.prototype.slice.call(document.querySelectorAll(".service-dock"));
     var skipLink = document.querySelector(".skip-link");
+    var activeDock = null;
 
     function updateContent(sceneIndex) {
         var button = document.querySelector('[data-scene-index="' + sceneIndex + '"]');
@@ -43,8 +43,7 @@ function setupSceneContent() {
 
         [
             { element: title, attribute: "data-scene-title" },
-            { element: statement, attribute: "data-scene-statement" },
-            { element: badgeCopy, attribute: "data-scene-badge" }
+            { element: statement, attribute: "data-scene-statement" }
         ].forEach(function (copy) {
             var text = button.getAttribute(copy.attribute);
             if (copy.element && text !== null && copy.element.textContent.trim() !== text) {
@@ -52,7 +51,7 @@ function setupSceneContent() {
             }
         });
 
-        var activeDock = document.getElementById(button.getAttribute("data-scene-dock"));
+        activeDock = document.getElementById(button.getAttribute("data-scene-dock"));
         docks.forEach(function (dock) {
             dock.hidden = dock !== activeDock || !dock.querySelector(".service-card");
         });
@@ -67,6 +66,17 @@ function setupSceneContent() {
                 window.dispatchEvent(new Event("resize"));
             });
         }
+    }
+
+    if (skipLink) {
+        skipLink.addEventListener("click", function () {
+            if (!activeDock || activeDock.hidden) {
+                return;
+            }
+            window.requestAnimationFrame(function () {
+                activeDock.focus({ preventScroll: true });
+            });
+        });
     }
 
     window.addEventListener("xixiscenechange", function (event) {
@@ -401,12 +411,12 @@ function setupAuth() {
     var authPopup = document.querySelector(".auth-pop-up");
     var authForm = document.querySelector(".auth-pop-up-main");
     var authTitle = document.querySelector(".auth-pop-up-title");
-    var authCopy = document.querySelector(".auth-pop-up-copy");
     var authUsername = document.querySelector(".auth-username");
     var authDisplayNameWrap = document.querySelector(".auth-display-name-wrap");
     var authDisplayName = document.querySelector(".auth-display-name");
     var authPassword = document.querySelector(".auth-password");
     var authMessage = document.querySelector(".auth-message");
+    var authOpenLink = document.querySelector(".auth-open-link");
     var authSubmitButton = document.querySelector(".auth-submit-button");
     var loginButtons = Array.prototype.slice.call(document.querySelectorAll(".auth-login-button"));
     var registerButtons = Array.prototype.slice.call(document.querySelectorAll(".auth-register-button"));
@@ -415,6 +425,7 @@ function setupAuth() {
     var authMode = "login";
     var currentUser = null;
     var pendingProtectedLink = null;
+    var authTrigger = null;
 
     if (!authPopup || !authForm) {
         return;
@@ -434,44 +445,136 @@ function setupAuth() {
         showButtons(logoutButtons, loggedIn);
     }
 
+    function focusableElements() {
+        return Array.prototype.slice.call(authForm.querySelectorAll('button, input, a[href]')).filter(function (element) {
+            if (element.disabled || element.hidden || element.getAttribute("tabindex") === "-1") {
+                return false;
+            }
+            if (element.closest && element.closest("[hidden]")) {
+                return false;
+            }
+            return element.type !== "hidden";
+        });
+    }
+
+    function clearOpenFallback() {
+        if (!authOpenLink) {
+            return;
+        }
+        authOpenLink.hidden = true;
+        authOpenLink.setAttribute("href", "#");
+        authOpenLink.textContent = "在新窗口打开";
+    }
+
     function openAuth(mode) {
+        if (!authPopup.contains(document.activeElement)) {
+            authTrigger = document.activeElement;
+        }
         authMode = mode;
         authTitle.textContent = mode === "register" ? "创建账号" : "欢迎回来";
-        authCopy.textContent = mode === "register"
-            ? "创建账号后，可以进入需要鉴权的私人服务。"
-            : "登录后可以访问受保护项目，并保持当前工作区连接。";
         authSubmitButton.textContent = mode === "register" ? "创建账号" : "继续";
         authDisplayNameWrap.hidden = mode !== "register";
         authDisplayName.required = mode === "register";
         authPassword.setAttribute("autocomplete", mode === "register" ? "new-password" : "current-password");
         authMessage.textContent = "";
+        clearOpenFallback();
         authForm.reset();
         authPopup.classList.add("active");
         authPopup.setAttribute("aria-hidden", "false");
-        window.setTimeout(function () {
+        try {
+            authUsername.focus({ preventScroll: true });
+        } catch (error) {
             authUsername.focus();
-        }, 30);
+        }
     }
 
-    function closeAuth() {
+    function closeAuth(keepPendingLink) {
+        if (!authPopup.classList.contains("active")) {
+            return;
+        }
         authPopup.classList.remove("active");
         authPopup.setAttribute("aria-hidden", "true");
+        clearOpenFallback();
+        if (!keepPendingLink) {
+            pendingProtectedLink = null;
+        }
+        var trigger = authTrigger;
+        authTrigger = null;
+        if (trigger && typeof trigger.focus === "function" && document.contains(trigger)) {
+            try {
+                trigger.focus({ preventScroll: true });
+            } catch (error) {
+                trigger.focus();
+            }
+        }
+    }
+
+    function tryOpenLink(link) {
+        if (!link || !link.href) {
+            return true;
+        }
+        var openedWindow = null;
+        try {
+            openedWindow = window.open(link.href, link.target || "_blank");
+        } catch (error) {
+            openedWindow = null;
+        }
+        if (!openedWindow) {
+            return false;
+        }
+        try {
+            openedWindow.opener = null;
+        } catch (ignoreError) {
+            // 跨窗口句柄可能不可写，目标页面仍已打开。
+        }
+        return true;
+    }
+
+    function showOpenFallback(link) {
+        var name = link.name || (link.getAttribute && link.getAttribute("data-auth-target-name")) || "该项目";
+        if (authPopup.classList.contains("active")) {
+            authMessage.textContent = "浏览器拦截了新窗口，可点击下方链接继续。";
+            if (authOpenLink) {
+                authOpenLink.href = link.href;
+                authOpenLink.target = link.target || "_blank";
+                authOpenLink.textContent = "打开" + name;
+                authOpenLink.hidden = false;
+                authOpenLink.focus();
+            }
+            return;
+        }
+        // 弹窗不在前台时保持同页可达，避免用户停留在一个无法打开的入口上。
+        window.location.href = link.href;
     }
 
     function openProtectedLink(link) {
-        if (!link || !link.href) {
+        if (tryOpenLink(link)) {
+            pendingProtectedLink = null;
+            if (authPopup.classList.contains("active")) {
+                closeAuth(true);
+            }
             return;
         }
-        window.open(link.href, link.target || "_blank", "noopener");
+        pendingProtectedLink = null;
+        showOpenFallback(link);
+    }
+
+    function rememberPendingLink(link) {
+        pendingProtectedLink = {
+            href: link.href,
+            target: link.target,
+            name: link.getAttribute("data-auth-target-name") || "该项目"
+        };
     }
 
     function requireLoginForLink(event, link) {
-        event.preventDefault();
         if (currentUser) {
-            openProtectedLink(link);
+            // 已登录时直接交给真实 <a target="_blank" rel="noopener">，
+            // 只打开一个标签页，当前首页保持不动。
             return;
         }
 
+        event.preventDefault();
         fetch("/api/auth/me")
             .then(function (response) {
                 return response.ok ? response.json() : null;
@@ -482,18 +585,12 @@ function setupAuth() {
                     openProtectedLink(link);
                     return;
                 }
-                pendingProtectedLink = {
-                    href: link.href,
-                    target: link.target
-                };
+                rememberPendingLink(link);
                 openAuth("login");
                 authMessage.textContent = "登录后即可访问 " + (link.getAttribute("data-auth-target-name") || "该项目") + "。";
             })
             .catch(function () {
-                pendingProtectedLink = {
-                    href: link.href,
-                    target: link.target
-                };
+                rememberPendingLink(link);
                 openAuth("login");
                 authMessage.textContent = "登录后即可访问该项目。";
             });
@@ -533,18 +630,40 @@ function setupAuth() {
     });
 
     if (closeButton) {
-        closeButton.addEventListener("click", closeAuth);
+        closeButton.addEventListener("click", function () {
+            closeAuth(false);
+        });
     }
 
     authPopup.addEventListener("click", function (event) {
         if (event.target === authPopup) {
-            closeAuth();
+            closeAuth(false);
+        }
+    });
+
+    authPopup.addEventListener("keydown", function (event) {
+        if (event.key !== "Tab") {
+            return;
+        }
+        var focusables = focusableElements();
+        if (!focusables.length) {
+            return;
+        }
+        var first = focusables[0];
+        var last = focusables[focusables.length - 1];
+        var active = document.activeElement;
+        if (event.shiftKey && (active === first || !authForm.contains(active))) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && (active === last || !authForm.contains(active))) {
+            event.preventDefault();
+            first.focus();
         }
     });
 
     document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && authPopup.classList.contains("active")) {
-            closeAuth();
+            closeAuth(false);
         }
     });
 
@@ -559,6 +678,7 @@ function setupAuth() {
         var payload;
         event.preventDefault();
         authMessage.textContent = "";
+        clearOpenFallback();
         authSubmitButton.disabled = true;
         payload = {
             username: authUsername.value.trim(),
@@ -582,12 +702,18 @@ function setupAuth() {
                 return response.json();
             })
             .then(function (responsePayload) {
+                var target = pendingProtectedLink;
                 setAuthState(responsePayload.user);
-                closeAuth();
-                if (pendingProtectedLink) {
-                    openProtectedLink(pendingProtectedLink);
-                    pendingProtectedLink = null;
+                pendingProtectedLink = null;
+                if (target) {
+                    if (tryOpenLink(target)) {
+                        closeAuth(true);
+                    } else {
+                        showOpenFallback(target);
+                    }
+                    return;
                 }
+                closeAuth(true);
             })
             .catch(function () {
                 authMessage.textContent = "登录或注册失败，请检查账号与密码。";
@@ -603,20 +729,46 @@ function setupAuth() {
 
 function setupServiceHealth() {
     var serviceCards = Array.prototype.slice.call(document.querySelectorAll(".service-card[data-health-url]"));
+    var dockFeedback = document.querySelector("[data-dock-feedback]");
 
     if (!serviceCards.length) {
         return;
     }
 
+    var aggregateCards = [];
+    var onDemandCards = [];
+    var pageCards = [];
+
+    serviceCards.forEach(function (card) {
+        if (card.getAttribute("data-start-url")) {
+            onDemandCards.push(card);
+        } else if (card.getAttribute("data-health-service")) {
+            aggregateCards.push(card);
+        } else {
+            pageCards.push(card);
+        }
+    });
+
     function setServiceState(card, state) {
         var status = card.querySelector(".service-status");
-        var message = state === "online" ? "在线" : state === "offline" ? "离线" : state === "starting" ? "启动中" : "检测中";
+        var labels = {
+            online: "在线",
+            offline: "离线",
+            starting: "启动中",
+            checking: "检测中",
+            unknown: "状态未知"
+        };
+        var message = labels[state] || labels.checking;
         card.classList.toggle("is-online", state === "online");
         card.classList.toggle("is-offline", state === "offline");
         card.classList.toggle("is-starting", state === "starting");
+        card.classList.toggle("is-unknown", state === "unknown");
         if (status) {
             status.setAttribute("aria-label", message);
             status.setAttribute("title", message);
+        }
+        if (state === "online" || state === "offline") {
+            card.__lastKnownState = state;
         }
         try {
             card.dispatchEvent(new CustomEvent("servicestate", { detail: { state: state } }));
@@ -625,21 +777,40 @@ function setupServiceHealth() {
         }
     }
 
-    function checkService(card) {
+    function setDockFeedback(card, text, error) {
+        var dock = card && typeof card.closest === "function" ? card.closest(".service-dock") : null;
+        var target = dock ? dock.querySelector("[data-dock-feedback]") : dockFeedback;
+        if (!target) {
+            return;
+        }
+        target.textContent = text || "";
+        target.classList.toggle("is-error", !!error);
+        target.hidden = !text;
+    }
+
+    function serviceLabel(card) {
+        var strong = card.querySelector(".service-copy strong");
+        return strong && strong.textContent ? strong.textContent : (card.getAttribute("data-health-service") || "服务");
+    }
+
+    function compactReason(message) {
+        var text = String(message || "启动失败").replace(/\s+/g, " ").trim();
+        return text.length > 120 ? text.slice(0, 117) + "…" : text;
+    }
+
+    function checkPage(card) {
         var healthUrl = card.getAttribute("data-health-url");
         var healthMode = card.getAttribute("data-health-mode");
         var options = {
             method: "GET",
             cache: "no-store"
         };
-
-        if (!healthUrl || card.classList.contains("is-starting")) {
+        if (!healthUrl) {
             return;
         }
         if (healthMode === "no-cors") {
             options.mode = "no-cors";
         }
-
         setServiceState(card, "checking");
         fetch(healthUrl, options)
             .then(function (response) {
@@ -650,132 +821,96 @@ function setupServiceHealth() {
             });
     }
 
-    function setupClickStart(card) {
-        var startUrl = card.getAttribute("data-start-url");
-        if (!startUrl) {
+    function trustedAppUrl(value) {
+        if (!value) {
+            return null;
+        }
+        var text = String(value);
+        if (/[\u0000-\u001f\u007f\\]/.test(text) || /%(?:[01][0-9a-f]|7f|5c)/i.test(text)) {
+            return null;
+        }
+        var base = (window.location && window.location.href) || "http://127.0.0.1/";
+        var parsed = null;
+        try {
+            parsed = new URL(text, base);
+        } catch (error) {
+            return null;
+        }
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return null;
+        }
+        if (parsed.username || parsed.password) {
+            return null;
+        }
+        var host = parsed.hostname.toLowerCase();
+        var sameOrigin = !!(window.location && parsed.origin === window.location.origin);
+        var loopback = host === "127.0.0.1" || host === "localhost" || host === "[::1]" || host === "::1";
+        if (!sameOrigin && !loopback) {
+            return null;
+        }
+        return parsed.href;
+    }
+
+    function checkOnDemandStatus(card) {
+        if (card.__starting || card.classList.contains("is-starting")) {
+            return;
+        }
+        var statusUrl = card.getAttribute("data-status-url");
+        if (!statusUrl) {
+            var startUrl = card.getAttribute("data-start-url") || "";
+            statusUrl = startUrl.replace(/\/start$/, "/status");
+        }
+        if (!statusUrl) {
             return;
         }
 
-        var copySmall = card.querySelector(".service-copy small");
-        var defaultSmallText = copySmall ? copySmall.textContent : "";
-        var starting = false;
-        var awaitingOpen = false;
-
-        function setSmallText(text) {
-            if (copySmall) {
-                copySmall.textContent = text;
-            }
-        }
-
-        function clearStartFeedback() {
-            awaitingOpen = false;
-            card.classList.remove("is-ready-hint");
-            setSmallText(defaultSmallText);
-            card.removeAttribute("title");
-        }
-
-        function showStartFailure(message) {
-            awaitingOpen = false;
-            card.classList.remove("is-ready-hint");
-            setSmallText("启动失败 · 点击重试");
-            card.setAttribute("title", message || "启动失败");
-        }
-
-        function showAwaitingOpenHint() {
-            awaitingOpen = true;
-            card.classList.add("is-ready-hint");
-            setSmallText("已启动 · 点击打开");
-            card.setAttribute("title", "服务已启动，点击卡片打开");
-        }
-
-        function openAppUrl(appUrl) {
-            if (!appUrl) {
-                return;
-            }
-            var openedWindow = null;
-            try {
-                openedWindow = window.open(appUrl, "_blank");
-            } catch (openError) {
-                openedWindow = null;
-            }
-            if (openedWindow) {
-                try {
-                    openedWindow.opener = null;
-                } catch (ignoreError) {
-                    // 忽略跨窗口句柄限制
-                }
-                clearStartFeedback();
-            } else {
-                showAwaitingOpenHint();
-            }
-        }
-
-        card.addEventListener("click", function (event) {
-            if (starting || card.classList.contains("is-starting")) {
-                event.preventDefault();
-                return;
-            }
-            if (card.classList.contains("is-online")) {
-                if (awaitingOpen) {
-                    clearStartFeedback();
-                }
-                return;
-            }
-
-            event.preventDefault();
-            starting = true;
-            clearStartFeedback();
-            setSmallText("启动中…");
-            card.setAttribute("title", "正在启动服务，请稍候");
-            setServiceState(card, "starting");
-
-            fetch(startUrl, { method: "POST", cache: "no-store" })
-                .then(function (response) {
-                    return response.json().catch(function () {
-                        return {};
-                    }).then(function (payload) {
-                        if (!response.ok || !payload || payload.success !== true) {
-                            throw new Error((payload && payload.message) || "启动失败");
-                        }
-                        return payload;
-                    });
-                })
-                .then(function (payload) {
-                    setServiceState(card, "online");
-                    openAppUrl(payload.url || card.getAttribute("data-app-url"));
-                })
-                .catch(function (error) {
-                    setServiceState(card, "offline");
-                    showStartFailure(error && error.message ? error.message : "启动失败");
-                })
-                .then(function () {
-                    starting = false;
+        var sequence = (card.__statusSeq || 0) + 1;
+        card.__statusSeq = sequence;
+        fetch(statusUrl, { method: "GET", cache: "no-store" })
+            .then(function (response) {
+                return response.json().catch(function () {
+                    return null;
+                }).then(function (payload) {
+                    if (!response.ok) {
+                        throw new Error("状态读取失败");
+                    }
+                    return payload;
                 });
-        });
-
-        card.addEventListener("servicestate", function (event) {
-            if (!event.detail || event.detail.state !== "online") {
-                return;
-            }
-            if (starting || awaitingOpen) {
-                return;
-            }
-            if (copySmall && copySmall.textContent !== defaultSmallText) {
-                setSmallText(defaultSmallText);
-            }
-            card.removeAttribute("title");
-        });
+            })
+            .then(function (payload) {
+                if (sequence !== card.__statusSeq || card.__starting || card.classList.contains("is-starting")) {
+                    return;
+                }
+                if (!payload || payload.success !== true || typeof payload.running !== "boolean") {
+                    throw new Error("状态格式错误");
+                }
+                card.__statusResolved = true;
+                if (payload.running) {
+                    var verifiedUrl = trustedAppUrl(payload.url);
+                    if (verifiedUrl) {
+                        card.__verifiedUrl = verifiedUrl;
+                    }
+                    setServiceState(card, "online");
+                } else {
+                    setServiceState(card, "offline");
+                }
+            })
+            .catch(function () {
+                if (sequence !== card.__statusSeq || card.__starting || card.classList.contains("is-starting")) {
+                    return;
+                }
+                if (card.__lastKnownState) {
+                    setServiceState(card, card.__lastKnownState);
+                } else {
+                    setServiceState(card, "unknown");
+                }
+            });
     }
 
-    function checkAllServices() {
-        var monitoredCards = serviceCards.filter(function (card) {
-            if (card.getAttribute("data-health-service")) {
-                return true;
-            }
-            // website 自身的静态页面入口只检查页面可达性。
-            checkService(card);
-            return false;
-        });
+    function checkAggregate() {
+        var monitoredCards = aggregateCards.concat(onDemandCards.filter(function (card) {
+            return card.__statusResolved !== true;
+        }));
         if (!monitoredCards.length) {
             return;
         }
@@ -791,26 +926,189 @@ function setupServiceHealth() {
                     throw new Error("健康状态格式错误");
                 }
                 monitoredCards.forEach(function (card) {
-                    if (card.classList.contains("is-starting")) {
+                    if (card.__starting || card.classList.contains("is-starting") || card.__statusResolved === true) {
                         return;
                     }
                     var name = card.getAttribute("data-health-service");
                     var result = payload.services.find(function (service) { return service.name === name; });
-                    setServiceState(card, result && result.healthy === true ? "online" : "offline");
+                    if (result && (result.healthy === true || result.healthy === false)) {
+                        setServiceState(card, result.healthy === true ? "online" : "offline");
+                    } else {
+                        setServiceState(card, "unknown");
+                    }
                 });
             })
             .catch(function () {
                 monitoredCards.forEach(function (card) {
-                    if (!card.classList.contains("is-starting")) {
-                        setServiceState(card, "offline");
+                    if (card.__starting || card.classList.contains("is-starting") || card.__statusResolved === true) {
+                        return;
                     }
+                    setServiceState(card, card.__lastKnownState || "unknown");
                 });
             });
     }
 
-    checkAllServices();
+    function clearStartFeedback(card) {
+        card.__awaitingOpen = false;
+        card.classList.remove("is-ready-hint");
+        var copySmall = card.querySelector(".service-copy small");
+        if (copySmall && card.__defaultSmallText !== undefined) {
+            copySmall.textContent = card.__defaultSmallText;
+        }
+        card.removeAttribute("title");
+        setDockFeedback(card, "", false);
+    }
+
+    function showStartFailure(card, message) {
+        var reason = compactReason(message);
+        card.__awaitingOpen = false;
+        card.classList.remove("is-ready-hint");
+        var copySmall = card.querySelector(".service-copy small");
+        if (copySmall) {
+            copySmall.textContent = "启动失败 · 点击重试";
+        }
+        card.setAttribute("title", reason);
+        setServiceState(card, "offline");
+        var status = card.querySelector(".service-status");
+        if (status) {
+            status.setAttribute("aria-label", "启动失败：" + reason);
+            status.setAttribute("title", "启动失败：" + reason);
+        }
+        setDockFeedback(card, serviceLabel(card) + " 启动失败：" + reason + " 可再次点击重试。", true);
+    }
+
+    function showAwaitingOpenHint(card) {
+        card.__awaitingOpen = true;
+        card.classList.add("is-ready-hint");
+        var copySmall = card.querySelector(".service-copy small");
+        if (copySmall) {
+            copySmall.textContent = "已启动 · 点击打开";
+        }
+        card.setAttribute("title", "服务已启动，点击卡片打开");
+        setDockFeedback(card, serviceLabel(card) + " 已启动；浏览器拦截了新窗口，点击卡片即可打开。", false);
+    }
+
+    function openAppUrl(card, appUrl) {
+        var verifiedUrl = trustedAppUrl(appUrl);
+        if (!verifiedUrl) {
+            showStartFailure(card, "启动接口返回的地址不可信");
+            return;
+        }
+        card.__verifiedUrl = verifiedUrl;
+        var openedWindow = null;
+        try {
+            openedWindow = window.open(verifiedUrl, "_blank");
+        } catch (openError) {
+            openedWindow = null;
+        }
+        if (openedWindow) {
+            try {
+                openedWindow.opener = null;
+            } catch (ignoreError) {
+                // 忽略跨窗口句柄限制
+            }
+            clearStartFeedback(card);
+        } else {
+            showAwaitingOpenHint(card);
+        }
+    }
+
+    function startOnDemand(card) {
+        var startUrl = card.getAttribute("data-start-url");
+        if (!startUrl) {
+            return;
+        }
+
+        card.__starting = true;
+        card.__statusSeq = (card.__statusSeq || 0) + 1;
+        clearStartFeedback(card);
+        var copySmall = card.querySelector(".service-copy small");
+        if (copySmall) {
+            copySmall.textContent = "启动中…";
+        }
+        card.setAttribute("title", "正在启动服务，请稍候");
+        setServiceState(card, "starting");
+
+        fetch(startUrl, { method: "POST", cache: "no-store" })
+            .then(function (response) {
+                return response.json().catch(function () {
+                    return {};
+                }).then(function (payload) {
+                    if (!response.ok || !payload || payload.success !== true) {
+                        throw new Error((payload && payload.message) || "启动失败");
+                    }
+                    return payload;
+                });
+            })
+            .then(function (payload) {
+                var verifiedUrl = trustedAppUrl(payload.url || card.getAttribute("data-app-url"));
+                if (!verifiedUrl) {
+                    throw new Error("启动接口返回的地址不可信");
+                }
+                card.__starting = false;
+                card.__statusResolved = true;
+                card.__statusSeq = (card.__statusSeq || 0) + 1;
+                card.__verifiedUrl = verifiedUrl;
+                setServiceState(card, "online");
+                openAppUrl(card, verifiedUrl);
+            })
+            .catch(function (error) {
+                card.__starting = false;
+                card.__statusSeq = (card.__statusSeq || 0) + 1;
+                showStartFailure(card, error && error.message ? error.message : "启动失败");
+            })
+            .then(function () {
+                card.__starting = false;
+            });
+    }
+
+    function setupClickStart(card) {
+        if (!card.getAttribute("data-start-url")) {
+            return;
+        }
+
+        var copySmall = card.querySelector(".service-copy small");
+        card.__defaultSmallText = copySmall ? copySmall.textContent : "";
+        card.__starting = false;
+        card.__awaitingOpen = false;
+
+        card.addEventListener("click", function (event) {
+            event.preventDefault();
+            if (card.__starting || card.classList.contains("is-starting")) {
+                return;
+            }
+            if (card.__awaitingOpen && card.__verifiedUrl) {
+                openAppUrl(card, card.__verifiedUrl);
+                return;
+            }
+            // 按需入口即使缓存显示在线也要走一次幂等启动，避免跳到已失效的旧端口。
+            startOnDemand(card);
+        });
+
+        card.addEventListener("servicestate", function (event) {
+            if (!event.detail || event.detail.state !== "online") {
+                return;
+            }
+            if (card.__starting || card.__awaitingOpen) {
+                return;
+            }
+            if (copySmall && copySmall.textContent !== card.__defaultSmallText) {
+                copySmall.textContent = card.__defaultSmallText;
+            }
+            card.removeAttribute("title");
+            setDockFeedback(card, "", false);
+        });
+    }
+
+    pageCards.forEach(checkPage);
     serviceCards.forEach(setupClickStart);
-    window.setInterval(checkAllServices, 30 * 60 * 1000);
+    checkAggregate();
+    onDemandCards.forEach(checkOnDemandStatus);
+
+    window.setInterval(function () {
+        checkAggregate();
+        onDemandCards.forEach(checkOnDemandStatus);
+    }, 30 * 60 * 1000);
 }
 
 function setupServiceFx() {
@@ -1336,7 +1634,6 @@ function setupMotion() {
         return;
     }
 
-    var badge = document.querySelector(".hero-badge");
     var title = document.querySelector("#hero-title");
     var statement = document.querySelector(".hero-statement");
     var switcher = document.querySelector(".scene-switcher");
@@ -1346,15 +1643,21 @@ function setupMotion() {
     gsap.set(dock, { autoAlpha: 0, y: 30 });
 
     var tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-    tl.to(heroCopy, { autoAlpha: 1, y: 0, duration: 0.9, delay: 0.15 })
-        .fromTo(badge, { y: -14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6 }, "-=0.6")
-        .fromTo(title, { y: 42, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9 }, "-=0.45")
-        .fromTo(statement, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7 }, "-=0.55")
-        .fromTo(switcher, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.7 }, "-=0.5")
-        .fromTo(cards, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, stagger: 0.05 }, "-=0.4")
+    tl.to(heroCopy, { autoAlpha: 1, y: 0, duration: 0.9, delay: 0.15 });
+    if (title) {
+        tl.fromTo(title, { y: 42, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9 }, "-=0.45");
+    }
+    if (statement) {
+        tl.fromTo(statement, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7 }, "-=0.55");
+    }
+    if (switcher) {
+        tl.fromTo(switcher, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.7 }, "-=0.5");
+    }
+    tl.fromTo(cards, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, stagger: 0.05 }, "-=0.4")
         .to(dock, { autoAlpha: 1, y: 0, duration: 0.6 }, "<")
         .eventCallback("onComplete", function () {
-            gsap.set([heroCopy, badge, title, statement, switcher, dock].concat(cards), {
+            var clearTargets = [heroCopy, title, statement, switcher, dock].concat(cards).filter(Boolean);
+            gsap.set(clearTargets, {
                 clearProps: "transform"
             });
             if (typeof window.__xixiStartServiceFx === "function") {

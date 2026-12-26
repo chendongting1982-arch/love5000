@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Play, Square, Sparkles, Network, Eye, Layers, ChevronLeft, ChevronRight, Download, Upload, Globe, Calendar } from 'lucide-react';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Play, Square, ShieldCheck, Ban, Gauge, ArrowDown, ArrowUp, Network, Eye, Layers, ChevronLeft, ChevronRight, Download, Upload, Globe, Calendar, Monitor, Workflow, ListTree, Code2, Map } from 'lucide-react';
 import { CanvasView } from './components/CanvasView';
 import { ElementsTree } from './components/ElementsTree';
 import { NetworkPanel } from './components/NetworkPanel';
@@ -35,6 +36,56 @@ function App() {
   const [topTab, setTopTab] = useState<'elements' | 'network' | 'roadmap' | 'scheduler'>('elements');
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+
+  // 小屏 / 低高度窗口的分区切换，保持各面板挂载以保留会话、草稿与结果状态
+  type MobilePanel = 'canvas' | 'recipe' | 'inspect' | 'code';
+  const mobilePanels: { id: MobilePanel; label: string; icon: typeof Monitor }[] = [
+    { id: 'canvas', label: '画布', icon: Monitor },
+    { id: 'recipe', label: '配方', icon: Workflow },
+    { id: 'inspect', label: '检查', icon: ListTree },
+    { id: 'code', label: '代码', icon: Code2 },
+  ];
+  const [mobilePanel, setMobilePanel] = useState<MobilePanel>('canvas');
+  const [isCompact, setIsCompact] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 1199px), (max-height: 640px)');
+    const sync = () => setIsCompact(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
+  const effectiveLeftCollapsed = !isCompact && leftCollapsed;
+  const effectiveRightCollapsed = !isCompact && rightCollapsed;
+
+  const handleMobileTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % mobilePanels.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + mobilePanels.length) % mobilePanels.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = mobilePanels.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    const target = mobilePanels[next];
+    setMobilePanel(target.id);
+    requestAnimationFrame(() => document.getElementById(`mobile-tab-${target.id}`)?.focus());
+  };
+
+  const handleTopTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const order: Array<typeof topTab> = ['elements', 'network', 'roadmap', 'scheduler'];
+    const current = order.indexOf(topTab);
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (current + 1) % order.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + order.length) % order.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = order.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    const target = order[next];
+    setTopTab(target);
+    requestAnimationFrame(() => document.getElementById(`top-tab-${target}`)?.focus());
+  };
 
   const handleStateUpdate = (newState: any) => {
     if (newState.screenshot) setScreenshot(newState.screenshot);
@@ -476,90 +527,110 @@ function App() {
       {/* Top Header */}
       <header className="app-header">
         <div className="logo-section">
-          <Sparkles className="logo-icon" size={24} />
-          <span className="logo-text">Scrapling UI</span>
+          <svg className="logo-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="4" y="5" width="24" height="22" rx="5" stroke="currentColor" strokeWidth="1.7" />
+            <path d="M4 12h24" stroke="currentColor" strokeWidth="1.7" />
+            <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
+            <circle cx="12" cy="8.5" r="1" fill="currentColor" />
+            <rect x="9" y="16" width="8" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M20 17l0 7 2-1.8 1.6 2.8 1.5-.8-1.6-2.8 2.7-.2L20 17z" fill="currentColor" />
+          </svg>
+          <div className="logo-copy">
+            <span className="logo-text">Scrapling UI</span>
+            <span className="logo-sub">抓取工坊</span>
+          </div>
         </div>
 
         <div className="url-bar-container">
-          <input
-            type="text"
-            className="url-input"
-            placeholder="输入要抓取的 URL（例如 https://news.ycombinator.com）"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            disabled={!!sessionId || isLoading}
-            onKeyDown={(e) => e.key === 'Enter' && !sessionId && handleLaunchSession()}
-          />
+          <label className="sr-only" htmlFor="target-url">目标 URL</label>
+          <div className="url-field">
+            <Globe size={15} className="url-field-icon" aria-hidden="true" />
+            <input
+              id="target-url"
+              type="text"
+              className="url-input"
+              placeholder="输入要抓取的 URL（例如 https://news.ycombinator.com）"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              disabled={!!sessionId || isLoading}
+              onKeyDown={(e) => e.key === 'Enter' && !sessionId && handleLaunchSession()}
+            />
+          </div>
           {!sessionId ? (
             <button
+              type="button"
               className="btn btn-primary"
               onClick={handleLaunchSession}
               disabled={isLoading || !url}
             >
-              <Play size={16} />
+              <Play size={15} fill="currentColor" aria-hidden="true" />
               启动
             </button>
           ) : (
             <button
-              className="btn btn-secondary"
+              type="button"
+              className="btn btn-danger"
               onClick={handleStopSession}
               disabled={isLoading}
-              style={{ borderColor: 'var(--accent-error)', color: 'var(--accent-error)' }}
             >
-              <Square size={16} />
+              <Square size={14} fill="currentColor" aria-hidden="true" />
               停止会话
             </button>
           )}
         </div>
 
-        <div className="scraping-options" style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '11.5px', color: 'var(--text-secondary)', marginLeft: '12px' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', userSelect: 'none' }} title="绕过 Cloudflare Turnstile 和机器人检测。">
-            <input 
-              type="checkbox" 
-              checked={solveCloudflare} 
+        <div className="scraping-options" role="group" aria-label="抓取选项">
+          <label className="option-check" title="绕过 Cloudflare Turnstile 和机器人检测。">
+            <input
+              type="checkbox"
+              checked={solveCloudflare}
               onChange={(e) => setSolveCloudflare(e.target.checked)}
               disabled={!!sessionId}
-              style={{ accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
             />
-            🛡️ 绕过 Cloudflare
+            <ShieldCheck size={14} aria-hidden="true" />
+            绕过 Cloudflare
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', userSelect: 'none' }} title="拦截广告域名和跟踪分析请求。">
-            <input 
-              type="checkbox" 
-              checked={blockAds} 
+          <label className="option-check" title="拦截广告域名和跟踪分析请求。">
+            <input
+              type="checkbox"
+              checked={blockAds}
               onChange={(e) => setBlockAds(e.target.checked)}
               disabled={!!sessionId}
-              style={{ accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
             />
-            🚫 拦截广告
+            <Ban size={14} aria-hidden="true" />
+            拦截广告
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', userSelect: 'none' }} title="禁用字体、图片、样式表和媒体资源，大幅提速。">
-            <input 
-              type="checkbox" 
-              checked={disableResources} 
+          <label className="option-check" title="禁用字体、图片、样式表和媒体资源，大幅提速。">
+            <input
+              type="checkbox"
+              checked={disableResources}
               onChange={(e) => setDisableResources(e.target.checked)}
               disabled={!!sessionId}
-              style={{ accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
             />
-            ⚡ 极速模式
+            <Gauge size={14} aria-hidden="true" />
+            极速模式
           </label>
         </div>
 
-        <div className="header-tools" style={{ display: 'flex', gap: '8px' }}>
-          <button 
-            className="btn btn-secondary" 
-            onClick={() => handleScroll(400)} 
+        <div className="header-tools">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => handleScroll(400)}
             disabled={!sessionId || isLoading}
-            style={{ height: '34px', fontSize: '12px' }}
+            title="向下滚动 400 像素"
           >
+            <ArrowDown size={14} aria-hidden="true" />
             向下滚动
           </button>
-          <button 
-            className="btn btn-secondary" 
-            onClick={() => handleScroll(-400)} 
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => handleScroll(-400)}
             disabled={!sessionId || isLoading}
-            style={{ height: '34px', fontSize: '12px' }}
+            title="向上滚动 400 像素"
           >
+            <ArrowUp size={14} aria-hidden="true" />
             向上滚动
           </button>
           <div className="scrapling-model-picker" data-model-picker data-model-scope="scrapling-ui" data-model-theme="scrapling" />
@@ -567,66 +638,98 @@ function App() {
       </header>
 
       {/* Main Workspace Panels */}
-      <main 
+      <main
         className="main-workspace"
+        data-mobile-panel={mobilePanel}
         style={{
-          gridTemplateColumns: `${leftCollapsed ? '48px' : '280px'} 1fr ${rightCollapsed ? '48px' : '450px'}`,
-          transition: 'grid-template-columns 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
-        }}
+          '--left-w': effectiveLeftCollapsed ? '48px' : '280px',
+          '--right-w': effectiveRightCollapsed ? '48px' : '450px',
+        } as CSSProperties}
       >
+        <div className="mobile-panel-tabs" role="tablist" aria-label="工作区面板">
+          {mobilePanels.map((panel, index) => {
+            const Icon = panel.icon;
+            const selected = mobilePanel === panel.id;
+            return (
+              <button
+                key={panel.id}
+                id={`mobile-tab-${panel.id}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`panel-${panel.id}`}
+                tabIndex={selected ? 0 : -1}
+                className="mobile-panel-tab"
+                onClick={() => setMobilePanel(panel.id)}
+                onKeyDown={(event) => handleMobileTabKeyDown(event, index)}
+              >
+                <Icon size={14} aria-hidden="true" />
+                {panel.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Left Side: Recipe / Steps builder */}
-        <section className="workspace-column" style={{ width: leftCollapsed ? '48px' : 'auto', overflow: 'hidden' }}>
-          <div className="column-header" style={{ padding: leftCollapsed ? '12px 0' : '16px 20px', flexDirection: leftCollapsed ? 'column' : 'row', gap: '8px' }}>
-            {leftCollapsed ? (
-              <button 
-                className="btn btn-secondary" 
-                onClick={() => setLeftCollapsed(false)} 
-                style={{ width: '32px', height: '32px', padding: 0 }}
+        <section
+          id="panel-recipe"
+          role="tabpanel"
+          aria-labelledby="mobile-tab-recipe"
+          className="workspace-column left-sidebar"
+        >
+          <div className={`column-header ${effectiveLeftCollapsed ? 'is-collapsed' : ''}`}>
+            {effectiveLeftCollapsed ? (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setLeftCollapsed(false)}
                 title="展开配方"
+                aria-label="展开配方"
               >
                 <ChevronRight size={16} />
               </button>
             ) : (
               <>
-                <span style={{ fontSize: '13px', fontWeight: 600 }}>可视配方</span>
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <span className="column-title">可视配方</span>
+                <div className="column-actions">
                   <button
-                    className="btn btn-secondary"
+                    type="button"
+                    className="icon-btn icon-btn--sm"
                     onClick={handleExportRecipe}
-                    style={{ width: '26px', height: '26px', padding: 0 }}
                     title="导出配方 (.json)"
+                    aria-label="导出配方 (.json)"
                   >
                     <Download size={13} />
                   </button>
-                  <label
-                    className="btn btn-secondary"
-                    style={{ width: '26px', height: '26px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                    title="导入配方 (.json)"
-                  >
-                    <Upload size={13} />
-                    <input 
-                      type="file" 
+                  <label className="icon-btn icon-btn--sm" title="导入配方 (.json)">
+                    <Upload size={13} aria-hidden="true" />
+                    <input
+                      type="file"
                       accept=".json"
                       onChange={handleImportRecipe}
-                      style={{ display: 'none' }}
+                      className="sr-only"
+                      aria-label="导入配方 (.json)"
                     />
                   </label>
-                  <button 
-                    className="btn btn-secondary" 
-                    onClick={() => setLeftCollapsed(true)} 
-                    style={{ width: '26px', height: '26px', padding: 0, border: 'none', background: 'transparent' }}
-                    title="收起配方"
-                  >
-                    <ChevronLeft size={15} color="var(--text-muted)" />
-                  </button>
+                  {!isCompact && (
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn--sm icon-btn--ghost"
+                      onClick={() => setLeftCollapsed(true)}
+                      title="收起配方"
+                      aria-label="收起配方"
+                    >
+                      <ChevronLeft size={15} />
+                    </button>
+                  )}
                 </div>
               </>
             )}
           </div>
-          {!leftCollapsed && (
+          {!effectiveLeftCollapsed && (
             <div className="column-content">
-              <WorkflowBuilder 
-                history={history} 
+              <WorkflowBuilder
+                history={history}
                 onDeleteStep={handleDeleteStep}
                 onReorderSteps={handleReorderSteps}
               />
@@ -635,8 +738,13 @@ function App() {
         </section>
 
         {/* Center: Live Frame / Canvas + Code Runner */}
-        <div style={{ gridColumn: '2', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', borderRight: '1px solid var(--border-light)' }}>
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        <div className="center-column">
+          <div
+            id="panel-canvas"
+            role="tabpanel"
+            aria-labelledby="mobile-tab-canvas"
+            className="canvas-pane"
+          >
             <CanvasView
               screenshot={screenshot}
               domTree={domTree}
@@ -648,9 +756,14 @@ function App() {
               customSelectorMatches={customSelectorMatches}
             />
           </div>
-          <div style={{ height: '320px', minHeight: '320px' }}>
-            <CodeRunner 
-              code={code} 
+          <div
+            id="panel-code"
+            role="tabpanel"
+            aria-labelledby="mobile-tab-code"
+            className="code-pane"
+          >
+            <CodeRunner
+              code={code}
               sessionId={sessionId}
               onStateUpdate={handleStateUpdate}
               scrapedData={scrapedData}
@@ -660,14 +773,20 @@ function App() {
         </div>
 
         {/* Right Side: Split Developer Tools */}
-        <section className="workspace-column right-sidebar" style={{ width: rightCollapsed ? '48px' : 'auto', overflow: 'hidden' }}>
-          {rightCollapsed ? (
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', alignItems: 'center', paddingTop: '12px', gap: '8px' }}>
-              <button 
-                className="btn btn-secondary" 
-                onClick={() => setRightCollapsed(false)} 
-                style={{ width: '32px', height: '32px', padding: 0 }}
+        <section
+          id="panel-inspect"
+          role="tabpanel"
+          aria-labelledby="mobile-tab-inspect"
+          className="workspace-column right-sidebar"
+        >
+          {effectiveRightCollapsed ? (
+            <div className="column-header is-collapsed">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setRightCollapsed(false)}
                 title="展开开发者工具"
+                aria-label="展开开发者工具"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -675,48 +794,85 @@ function App() {
           ) : (
             <>
               {/* Top Panel: DOM Tree & Network Logs & Roadmap */}
-              <div className="right-sidebar-top" style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-                <div className="tabs-header" style={{ justifyContent: 'space-between', paddingRight: '8px', alignItems: 'center' }}>
-                  <div style={{ display: 'flex' }}>
+              <div className="right-sidebar-top">
+                <div className="tabs-header right-tabs-header">
+                  <div className="right-tabs" role="tablist" aria-label="开发者工具">
                     <button
+                      id="top-tab-elements"
+                      type="button"
+                      role="tab"
+                      aria-selected={topTab === 'elements'}
+                      aria-controls="top-tab-panel"
+                      tabIndex={topTab === 'elements' ? 0 : -1}
                       className={`tab-btn ${topTab === 'elements' ? 'active' : ''}`}
                       onClick={() => setTopTab('elements')}
+                      onKeyDown={handleTopTabKeyDown}
                     >
-                      <Layers size={14} />
+                      <Layers size={14} aria-hidden="true" />
                       DOM 元素
                     </button>
                     <button
+                      id="top-tab-network"
+                      type="button"
+                      role="tab"
+                      aria-selected={topTab === 'network'}
+                      aria-controls="top-tab-panel"
+                      tabIndex={topTab === 'network' ? 0 : -1}
                       className={`tab-btn ${topTab === 'network' ? 'active' : ''}`}
                       onClick={() => setTopTab('network')}
+                      onKeyDown={handleTopTabKeyDown}
                     >
-                      <Network size={14} />
+                      <Network size={14} aria-hidden="true" />
                       网络流量
                     </button>
                     <button
+                      id="top-tab-roadmap"
+                      type="button"
+                      role="tab"
+                      aria-selected={topTab === 'roadmap'}
+                      aria-controls="top-tab-panel"
+                      tabIndex={topTab === 'roadmap' ? 0 : -1}
                       className={`tab-btn ${topTab === 'roadmap' ? 'active' : ''}`}
                       onClick={() => setTopTab('roadmap')}
+                      onKeyDown={handleTopTabKeyDown}
                     >
-                      <Sparkles size={14} />
+                      <Map size={14} aria-hidden="true" />
                       路线图
                     </button>
                     <button
+                      id="top-tab-scheduler"
+                      type="button"
+                      role="tab"
+                      aria-selected={topTab === 'scheduler'}
+                      aria-controls="top-tab-panel"
+                      tabIndex={topTab === 'scheduler' ? 0 : -1}
                       className={`tab-btn ${topTab === 'scheduler' ? 'active' : ''}`}
                       onClick={() => setTopTab('scheduler')}
+                      onKeyDown={handleTopTabKeyDown}
                     >
-                      <Calendar size={14} />
+                      <Calendar size={14} aria-hidden="true" />
                       定时调度
                     </button>
                   </div>
-                  <button 
-                    className="btn btn-secondary" 
-                    onClick={() => setRightCollapsed(true)} 
-                    style={{ width: '28px', height: '28px', padding: 0, border: 'none', background: 'transparent' }}
-                    title="收起开发者工具"
-                  >
-                    <ChevronRight size={16} color="var(--text-muted)" />
-                  </button>
+                  {!isCompact && (
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn--sm icon-btn--ghost"
+                      onClick={() => setRightCollapsed(true)}
+                      title="收起开发者工具"
+                      aria-label="收起开发者工具"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  )}
                 </div>
-                <div className="column-content" style={{ flex: 1, overflow: 'auto' }}>
+                <div
+                  id="top-tab-panel"
+                  role="tabpanel"
+                  aria-labelledby={`top-tab-${topTab}`}
+                  className="column-content"
+                  style={{ flex: 1, overflow: 'auto' }}
+                >
                   {topTab === 'elements' ? (
                     <ElementsTree
                       domTree={domTree}
@@ -741,10 +897,12 @@ function App() {
               </div>
 
               {/* Bottom Panel: Selected Element Inspector */}
-              <div className="right-sidebar-bottom" style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', borderTop: '1px solid var(--border-light)' }}>
+              <div className="right-sidebar-bottom">
                 <div className="column-header">
-                  <span>元素检查器</span>
-                  <Eye size={16} color="var(--text-muted)" />
+                  <span className="column-title">
+                    <Eye size={14} aria-hidden="true" />
+                    元素检查器
+                  </span>
                 </div>
                 <div className="column-content" style={{ flex: 1, overflow: 'auto' }}>
                   <SelectorInspector selectedNode={selectedNode} />
@@ -755,53 +913,46 @@ function App() {
         </section>
       </main>
 
-      {/* Premium Studio Footer */}
+      {/* Footer */}
       <footer className="app-footer">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: 'var(--text-secondary)' }}>
-            <span style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              backgroundColor: sessionId ? 'var(--accent-secondary)' : 'var(--text-muted)',
-              boxShadow: sessionId ? '0 0 8px var(--accent-secondary)' : 'none',
-              display: 'inline-block'
-            }} />
+        <div className="footer-group">
+          <div className="footer-item" aria-live="polite">
+            <span className={`footer-dot ${sessionId ? 'is-live' : ''}`} aria-hidden="true" />
             {sessionId ? `会话: ${sessionId.slice(0, 8)}...` : '无活动浏览器会话'}
           </div>
           {sessionId && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)', borderLeft: '1px solid var(--border-light)', paddingLeft: '20px' }}>
-              <Globe size={11} />
-              <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '300px' }}>{url}</span>
+            <div className="footer-item footer-item--url" title={url}>
+              <Globe size={12} aria-hidden="true" />
+              <span>{url}</span>
             </div>
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)' }}>
-            <Network size={12} color="var(--accent-primary)" />
+        <div className="footer-group">
+          <div className="footer-item">
+            <Network size={12} aria-hidden="true" />
             <span>{networkLogs.length} 条请求日志</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)', borderLeft: '1px solid var(--border-light)', paddingLeft: '20px' }}>
-            <Layers size={12} color="var(--accent-secondary)" />
+          <div className="footer-item">
+            <Layers size={12} aria-hidden="true" />
             <span>{history.length} 条配方步骤</span>
           </div>
           {sessionId && (
-            <div style={{ display: 'flex', gap: '8px', borderLeft: '1px solid var(--border-light)', paddingLeft: '20px' }}>
-              {solveCloudflare && (
-                <span className="footer-badge" title="已启用 Cloudflare 绕过">CF</span>
-              )}
-              {blockAds && (
-                <span className="footer-badge" title="广告拦截已启用">AD</span>
-              )}
-              {disableResources && (
-                <span className="footer-badge" title="已启用资源拦截">SPEED</span>
-              )}
+            <div className="footer-item">
+              <span className="footer-badges">
+                {solveCloudflare && (
+                  <span className="footer-badge" title="已启用 Cloudflare 绕过">CF</span>
+                )}
+                {blockAds && (
+                  <span className="footer-badge" title="广告拦截已启用">AD</span>
+                )}
+                {disableResources && (
+                  <span className="footer-badge" title="已启用资源拦截">SPEED</span>
+                )}
+              </span>
             </div>
           )}
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', borderLeft: '1px solid var(--border-light)', paddingLeft: '20px' }}>
-            Scrapling UI v1.2.0
-          </div>
+          <div className="footer-item footer-version">Scrapling UI v1.2.0</div>
         </div>
       </footer>
     </div>

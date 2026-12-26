@@ -11,26 +11,32 @@ const WIDTH = 96
 const HEIGHT = 28
 const PAD = 2
 
-const hasData = computed(() => props.points.length > 0)
-
-const path = computed(() => {
-  if (!hasData.value) return ''
+const chart = computed(() => {
+  if (props.points.length === 0) {
+    return { path: '', cx: PAD, cy: HEIGHT / 2, hasData: false }
+  }
   const values = props.points.map((p) => p.stars_count)
   const min = Math.min(...values)
   const max = Math.max(...values)
   const span = max - min || 1
   const stepX = (WIDTH - PAD * 2) / (values.length - 1 || 1)
-  return props.points
-    .map((p, i) => {
-      const x = PAD + i * stepX
-      const y = HEIGHT - PAD - ((p.stars_count - min) / span) * (HEIGHT - PAD * 2)
-      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`
-    })
-    .join(' ')
+  const coords = values.map((value, i) => ({
+    x: PAD + i * stepX,
+    y: HEIGHT - PAD - ((value - min) / span) * (HEIGHT - PAD * 2),
+  }))
+  const last = coords[coords.length - 1]
+  return {
+    path: coords
+      .map((point, i) => `${i === 0 ? 'M' : 'L'}${point.x.toFixed(1)},${point.y.toFixed(1)}`)
+      .join(' '),
+    cx: last.x,
+    cy: last.y,
+    hasData: true,
+  }
 })
 
 const description = computed(() => {
-  if (!hasData.value) return ''
+  if (!chart.value.hasData) return ''
   const first = props.points[0]
   const last = props.points[props.points.length - 1]
   return `${props.points.length} 个快照点，从 ${first.stars_count} 到 ${last.stars_count}`
@@ -47,15 +53,10 @@ const description = computed(() => {
     aria-label="30 天 Star 迷你趋势线"
   >
     <title>30 天 Star 趋势</title>
-    <desc>{{ description }}</desc>
-    <template v-if="hasData">
-      <path :d="path" class="sparkline-line" />
-      <circle
-        :cx="PAD + (points.length - 1) * ((WIDTH - PAD * 2) / (points.length - 1 || 1))"
-        :cy="parseFloat(path.split(' ').at(-1)?.slice(1) ?? '14')"
-        r="2"
-        class="sparkline-dot"
-      />
+    <desc>{{ description || '暂无趋势快照' }}</desc>
+    <template v-if="chart.hasData">
+      <path :d="chart.path" class="sparkline-line" />
+      <circle :cx="chart.cx" :cy="chart.cy" r="2.2" class="sparkline-dot" />
     </template>
   </svg>
 </template>
@@ -63,6 +64,7 @@ const description = computed(() => {
 <style scoped>
 .sparkline {
   display: block;
+  overflow: visible;
 }
 
 .sparkline-line {

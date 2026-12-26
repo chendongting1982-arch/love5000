@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=8.0">
+    <link rel="stylesheet" href="css/style.css?v=8.3">
     <script src="model-picker/picker.js?v=2" defer></script>
 </head>
 
@@ -55,10 +55,6 @@
         <main class="hero-content">
             <div class="home-model-control" data-model-picker data-model-scope="global" data-model-theme="home"></div>
             <div class="hero-copy">
-                <p class="hero-badge liquid-glass">
-                    <span class="badge-pulse" aria-hidden="true"></span>
-                    <span class="hero-badge-copy">9 个入口，连接你的个人服务与本机模型</span>
-                </p>
                 <h1 id="hero-title">醉后不知天在水</h1>
                 <p class="hero-statement">
                     满船清梦压星河
@@ -67,35 +63,33 @@
                 <div class="scene-switcher" role="group" aria-label="切换页面场景">
                     <button class="scene-button is-active" type="button" data-scene-index="0" aria-pressed="true"
                             data-scene-title="醉后不知天在水" data-scene-statement="满船清梦压星河"
-                            data-scene-badge="9 个入口，连接你的个人服务与本机模型" data-scene-dock="service-dock">
+                            data-scene-dock="service-dock">
                         <span>01</span> Golden Hour
                     </button>
                     <button class="scene-button" type="button" data-scene-index="1" aria-pressed="false"
                             data-scene-title="让心事慢慢沉静" data-scene-statement="这里，留给一段安静的心声。"
-                            data-scene-badge="Still Water · 独立服务空间" data-scene-dock="still-water-service-dock">
+                            data-scene-dock="still-water-service-dock">
                         <span>02</span> Still Water
                     </button>
                     <button class="scene-button" type="button" data-scene-index="2" aria-pressed="false"
                             data-scene-title="把故事写进林间" data-scene-statement="这里，留给下一句自己的话。"
-                            data-scene-badge="Deep Woods · 独立服务空间" data-scene-dock="deep-woods-service-dock">
+                            data-scene-dock="deep-woods-service-dock">
                         <span>03</span> Deep Woods
                     </button>
                     <button class="scene-button" type="button" data-scene-index="3" aria-pressed="false"
                             data-scene-title="等晨光轻轻落下" data-scene-statement="这里，留给一个新的开始。"
-                            data-scene-badge="Quiet Dawn · 独立服务空间" data-scene-dock="quiet-dawn-service-dock">
+                            data-scene-dock="quiet-dawn-service-dock">
                         <span>04</span> Quiet Dawn
                     </button>
                 </div>
             </div>
         </main>
 
-        <section class="service-dock liquid-glass" id="service-dock" aria-labelledby="services-title">
+        <section class="service-dock liquid-glass" id="service-dock" aria-label="Golden Hour 服务目录" tabindex="-1">
             <div class="service-dock-heading">
-                <div>
-                    <span class="eyebrow">LIVE DIRECTORY</span>
-                </div>
-                <span class="dock-hint">横向滑动探索全部服务</span>
+                <span class="dock-hint">左右滑动探索全部服务</span>
             </div>
+            <p class="dock-feedback" data-dock-feedback role="status" aria-live="polite" hidden></p>
 
             <nav class="service-grid" aria-label="服务入口">
                 <a class="service-card" href="http://localhost:8081/login.html" target="_blank" rel="noopener"
@@ -130,57 +124,63 @@
                 </a>
                 <a class="service-card" href="http://127.0.0.1:5176/" target="_blank" rel="noopener"
                    data-health-service="scrapling-ui" data-health-url="http://127.0.0.1:5176/api/health" data-health-mode="no-cors"
-                   data-start-url="/api/services/scrapling-ui/start" data-app-url="http://127.0.0.1:5176/">
+                   data-start-url="/api/services/scrapling-ui/start" data-status-url="/api/services/scrapling-ui/status"
+                   data-app-url="http://127.0.0.1:5176/">
                     <span class="service-index">06</span>
                     <span class="service-copy"><strong>Scrapling 抓取工坊</strong><small>SCRAPLING UI · 5176</small></span>
                     <span class="service-status" aria-label="检测中" title="检测中"></span>
                 </a>
                 <a class="service-card" href="http://127.0.0.1:5177/" target="_blank" rel="noopener"
                    data-health-service="skill-finder" data-health-url="http://127.0.0.1:5177/api/health" data-health-mode="no-cors"
-                   data-start-url="/api/services/skill-finder/start" data-app-url="http://127.0.0.1:5177/">
+                   data-start-url="/api/services/skill-finder/start" data-status-url="/api/services/skill-finder/status"
+                   data-app-url="http://127.0.0.1:5177/">
                     <span class="service-index">07</span>
                     <span class="service-copy"><strong>Skill Finder</strong><small>AI 趋势追踪 · 5177</small></span>
                     <span class="service-status" aria-label="检测中" title="检测中"></span>
                 </a>
-                <a class="service-card" href="local-services/index.html"
+                <a class="service-card" href="local-services/index.html" data-card-art="models-video"
                    data-health-url="/local-services/index.html">
                     <span class="service-index">08</span>
-                    <span class="service-copy"><strong>模型与视频</strong><small>QWEN · AIMEDIA · H3</small></span>
+                    <span class="service-copy"><strong>模型与视频</strong><small>QWEN4 · H3 · AUDIO</small></span>
                     <span class="service-status" aria-label="检测中" title="检测中"></span>
                 </a>
                 <a class="service-card" href="http://127.0.0.1:5179/" target="_blank" rel="noopener"
                    data-health-service="lottery" data-health-url="http://127.0.0.1:5179/api/health" data-health-mode="no-cors"
-                   data-start-url="/api/services/lottery/start" data-app-url="http://127.0.0.1:5179/">
+                   data-start-url="/api/services/lottery/start" data-status-url="/api/services/lottery/status"
+                   data-app-url="http://127.0.0.1:5179/">
                     <span class="service-index">09</span>
                     <span class="service-copy"><strong>开奖数据操作台</strong><small>LOTTERY DESK · 5179</small></span>
                     <span class="service-status" aria-label="检测中" title="检测中"></span>
                 </a>
             </nav>
         </section>
-        <section class="service-dock liquid-glass" id="still-water-service-dock" aria-label="Still Water 服务目录" hidden>
+        <section class="service-dock liquid-glass" id="still-water-service-dock" aria-label="Still Water 服务目录" tabindex="-1" hidden>
             <nav class="service-grid" aria-label="Still Water 服务入口">
                 <!-- Still Water 的新服务卡片放在这里；未添加服务时整个 Dock 保持隐藏。 -->
             </nav>
         </section>
-        <section class="service-dock liquid-glass" id="deep-woods-service-dock" aria-label="Deep Woods 服务目录" hidden>
+        <section class="service-dock liquid-glass" id="deep-woods-service-dock" aria-label="Deep Woods 服务目录" tabindex="-1" hidden>
+            <p class="dock-feedback" data-dock-feedback role="status" aria-live="polite" hidden></p>
             <nav class="service-grid" aria-label="Deep Woods 服务入口">
                 <a class="service-card" href="http://127.0.0.1:5178/" target="_blank" rel="noopener"
                    data-health-service="personal-agent" data-health-url="http://127.0.0.1:5178/api/health" data-health-mode="no-cors"
-                   data-start-url="/api/services/personal-agent/start" data-app-url="http://127.0.0.1:5178/">
+                   data-start-url="/api/services/personal-agent/start" data-status-url="/api/services/personal-agent/status"
+                   data-app-url="http://127.0.0.1:5178/">
                     <span class="service-index">01</span>
                     <span class="service-copy"><strong>个人资料库</strong><small>OBSIDIAN + QUARTZ · 5178</small></span>
                     <span class="service-status" aria-label="检测中" title="检测中"></span>
                 </a>
                 <a class="service-card" href="http://127.0.0.1:5180/" target="_blank" rel="noopener"
                    data-health-service="health" data-health-url="http://127.0.0.1:5180/api/health" data-health-mode="no-cors"
-                   data-start-url="/api/services/health/start" data-app-url="http://127.0.0.1:5180/">
+                   data-start-url="/api/services/health/start" data-status-url="/api/services/health/status"
+                   data-app-url="http://127.0.0.1:5180/">
                     <span class="service-index">02</span>
                     <span class="service-copy"><strong>健康管理</strong><small>HEALTH ARCHIVE · 5180</small></span>
                     <span class="service-status" aria-label="检测中" title="检测中"></span>
                 </a>
             </nav>
         </section>
-        <section class="service-dock liquid-glass" id="quiet-dawn-service-dock" aria-label="Quiet Dawn 服务目录" hidden>
+        <section class="service-dock liquid-glass" id="quiet-dawn-service-dock" aria-label="Quiet Dawn 服务目录" tabindex="-1" hidden>
             <nav class="service-grid" aria-label="Quiet Dawn 服务入口">
                 <!-- Quiet Dawn 的新服务卡片放在这里；未添加服务时整个 Dock 保持隐藏。 -->
             </nav>
@@ -190,11 +190,9 @@
 </section>
 
 <div class="auth-pop-up" aria-hidden="true">
-    <form class="auth-pop-up-main liquid-glass" novalidate>
+    <form class="auth-pop-up-main liquid-glass" role="dialog" aria-modal="true" aria-labelledby="auth-popup-title" novalidate>
         <button class="auth-pop-up-close" type="button" aria-label="关闭登录窗口">×</button>
-        <span class="auth-kicker">MEMBER ACCESS</span>
-        <div class="auth-pop-up-title">登录</div>
-        <p class="auth-pop-up-copy">登录后可以访问受保护项目，并保持当前工作区连接。</p>
+        <div class="auth-pop-up-title" id="auth-popup-title">登录</div>
         <label>
             <span>用户名</span>
             <input class="auth-username" name="username" autocomplete="username" required>
@@ -208,12 +206,13 @@
             <input class="auth-password" name="password" type="password" autocomplete="current-password" required>
         </label>
         <div class="auth-message" aria-live="polite"></div>
+        <a class="auth-open-link" href="#" target="_blank" rel="noopener" hidden>在新窗口打开</a>
         <button class="auth-submit-button" type="submit">继续</button>
     </form>
 </div>
 
 <script src="js/vendor/gsap.min.js"></script>
-    <script src="js/script.js?v=8.0"></script>
+    <script src="js/script.js?v=8.2"></script>
 </body>
 
 </html>

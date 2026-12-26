@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Compass, MousePointerClick, Type, ArrowDown, Sparkles, Copy, Trash2, ChevronUp, ChevronDown, GripVertical, ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
+import { Compass, MousePointerClick, Type, ArrowDown, Download, ListPlus, Copy, Trash2, ChevronUp, ChevronDown, GripVertical, ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
 import type { WorkflowStep } from '../types';
 
 interface WorkflowBuilderProps {
@@ -226,7 +226,7 @@ const WorkflowStepCard: React.FC<{
       {/* Step card */}
       <div style={{
         flex: 1,
-        background: 'rgba(255,255,255,0.02)',
+        background: 'rgba(148,178,214,0.03)',
         border: '1px solid var(--border-light)',
         borderRadius: 'var(--radius-md)',
         padding: '10px 14px',
@@ -363,15 +363,15 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
       case 'navigate':
         return <Compass size={14} color="var(--accent-secondary)" />;
       case 'click':
-        return <MousePointerClick size={14} color="#6366f1" />;
+        return <MousePointerClick size={14} color="var(--accent-primary)" />;
       case 'fill':
-        return <Type size={14} color="#a855f7" />;
+        return <Type size={14} color="var(--accent-strong)" />;
       case 'scroll':
-        return <ArrowDown size={14} color="#ec4899" />;
+        return <ArrowDown size={14} color="var(--text-secondary)" />;
       case 'extract':
-        return <Sparkles size={14} color="var(--accent-warn)" />;
+        return <Download size={14} color="var(--accent-warn)" />;
       case 'extract_list':
-        return <Sparkles size={14} color="var(--accent-secondary)" />;
+        return <ListPlus size={14} color="var(--accent-secondary)" />;
       case 'back':
         return <ArrowLeft size={14} color="var(--accent-secondary)" />;
       case 'forward':
@@ -396,7 +396,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
         return (
           <div>
             <span style={{ fontWeight: 600 }}>点击元素 </span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#818cf8', wordBreak: 'break-all' }}>{step.selector}</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--accent-strong)', wordBreak: 'break-all' }}>{step.selector}</span>
           </div>
         );
       case 'fill':
@@ -404,7 +404,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <div>
               <span style={{ fontWeight: 600 }}>填写输入框 </span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#c084fc', wordBreak: 'break-all' }}>{step.selector}</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--accent-strong)', wordBreak: 'break-all' }}>{step.selector}</span>
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               值：<span style={{ color: 'var(--text-primary)' }}>"{step.value}"</span>
@@ -415,7 +415,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
         return (
           <div>
             <span style={{ fontWeight: 600 }}>向下滚动 </span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#f472b6' }}>{step.y}px</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-secondary)' }}>{step.y}px</span>
           </div>
         );
       case 'extract':
@@ -518,9 +518,9 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
             top: '8px',
             bottom: '8px',
             width: '2px',
-            background: 'linear-gradient(to bottom, var(--accent-secondary), var(--accent-primary))',
+            background: 'var(--border-strong)',
             zIndex: 1,
-            opacity: 0.3
+            opacity: 0.8
           }} />
 
           {history.map((step, idx) => (

@@ -15,7 +15,7 @@ const TreeNode: React.FC<{
   setSelectedNode: (node: DOMNode | null) => void;
 }> = ({ node, depth, selectedNode, setSelectedNode }) => {
   const [isExpanded, setIsExpanded] = useState(depth < 2); // Auto expand first few levels
-  
+
   const hasChildren = node.children && node.children.length > 0;
   const isSelected = selectedNode?.selector === node.selector;
 
@@ -31,7 +31,7 @@ const TreeNode: React.FC<{
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
-      <div 
+      <div
         onClick={handleSelect}
         style={{
           display: 'flex',
@@ -53,7 +53,7 @@ const TreeNode: React.FC<{
           // Add custom temporary styling or trigger a hover state if desired
         }}
       >
-        <span 
+        <span
           onClick={handleToggle}
           style={{
             display: 'flex',
@@ -69,21 +69,21 @@ const TreeNode: React.FC<{
           {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         </span>
 
-        <span style={{ color: '#ec4899', fontWeight: 600 }}>&lt;{node.tag}</span>
-        
+        <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>&lt;{node.tag}</span>
+
         {node.id && (
           <span style={{ color: 'var(--accent-secondary)' }}>
             id="{node.id}"
           </span>
         )}
-        
+
         {node.classes && (
-          <span style={{ color: 'var(--accent-primary)', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '180px' }}>
+          <span style={{ color: '#93c5fd', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '180px' }}>
             class="{node.classes.split(' ').slice(0, 3).join(' ')}"
           </span>
         )}
-        
-        <span style={{ color: '#ec4899', fontWeight: 600 }}>&gt;</span>
+
+        <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>&gt;</span>
 
         {node.text && !hasChildren && (
           <span style={{ color: 'var(--text-primary)', marginLeft: '6px', fontStyle: 'italic', fontSize: '12px' }}>
@@ -96,19 +96,19 @@ const TreeNode: React.FC<{
       {hasChildren && isExpanded && (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {node.children!.map((child, index) => (
-            <TreeNode 
-              key={index} 
-              node={child} 
-              depth={depth + 1} 
+            <TreeNode
+              key={index}
+              node={child}
+              depth={depth + 1}
               selectedNode={selectedNode}
               setSelectedNode={setSelectedNode}
             />
           ))}
-          <div style={{ 
-            paddingLeft: `${(depth + 1) * 14 + 6}px`, 
-            fontSize: '13px', 
-            fontFamily: 'var(--font-mono)', 
-            color: '#ec4899', 
+          <div style={{
+            paddingLeft: `${(depth + 1) * 14 + 6}px`,
+            fontSize: '13px',
+            fontFamily: 'var(--font-mono)',
+            color: 'var(--accent-primary)',
             fontWeight: 600,
             opacity: 0.8,
             paddingTop: '2px',
@@ -131,17 +131,17 @@ interface ElementsTreeProps {
   customSelectorMatchesCount: number;
 }
 
-export const ElementsTree: React.FC<ElementsTreeProps> = ({ 
-  domTree, 
-  selectedNode, 
+export const ElementsTree: React.FC<ElementsTreeProps> = ({
+  domTree,
+  selectedNode,
   setSelectedNode,
   customSelector,
   onCustomSelectorChange,
   customSelectorMatchesCount
 }) => {
   return (
-    <div style={{ 
-      display: 'flex', 
+    <div style={{
+      display: 'flex',
       flexDirection: 'column',
       height: '100%',
       overflow: 'hidden'
@@ -150,7 +150,7 @@ export const ElementsTree: React.FC<ElementsTreeProps> = ({
       <div style={{
         padding: '12px',
         borderBottom: '1px solid var(--border-light)',
-        background: '#0a0d16',
+        background: 'var(--bg-deep)',
         display: 'flex',
         flexDirection: 'column',
         gap: '6px'
@@ -173,10 +173,9 @@ export const ElementsTree: React.FC<ElementsTreeProps> = ({
             border: '1px solid var(--border-light)',
             borderRadius: 'var(--radius-sm)',
             padding: '6px 10px',
-            color: '#fff',
+            color: 'var(--text-primary)',
             fontSize: '12px',
             fontFamily: 'var(--font-mono)',
-            outline: 'none',
             boxSizing: 'border-box',
             width: '100%'
           }}
@@ -184,21 +183,21 @@ export const ElementsTree: React.FC<ElementsTreeProps> = ({
       </div>
 
       {/* DOM Tree Area */}
-      <div style={{ 
-        overflowX: 'auto', 
-        overflowY: 'auto', 
+      <div style={{
+        overflowX: 'auto',
+        overflowY: 'auto',
         flex: 1,
         padding: '12px',
-        display: 'flex', 
+        display: 'flex',
         flexDirection: 'column',
-        gap: '4px' 
+        gap: '4px'
       }}>
         {domTree ? (
-          <TreeNode 
-            node={domTree} 
-            depth={0} 
-            selectedNode={selectedNode} 
-            setSelectedNode={setSelectedNode} 
+          <TreeNode
+            node={domTree}
+            depth={0}
+            selectedNode={selectedNode}
+            setSelectedNode={setSelectedNode}
           />
         ) : (
           <div style={{ color: 'var(--text-muted)', fontSize: '13px', fontStyle: 'italic' }}>

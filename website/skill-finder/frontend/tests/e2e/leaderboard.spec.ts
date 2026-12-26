@@ -2,11 +2,18 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { assertNoHorizontalScroll, mockApi } from './mock-api'
 
-async function ensureSidebar(page: Page): Promise<void> {
+async function chooseCategory(page: Page, category: string): Promise<void> {
   const openButton = page.getByTestId('open-filters')
-  if (await openButton.isVisible()) {
+  const drawerOpen = (await page.locator('.filter-drawer.open').count()) > 0
+  if (!drawerOpen && (await openButton.isVisible())) {
     await openButton.click()
   }
+  const drawerCategory = page.getByTestId(`category-${category}`)
+  if (await drawerCategory.isVisible()) {
+    await drawerCategory.click()
+    return
+  }
+  await page.getByTestId(`inline-category-${category}`).click()
 }
 
 test.beforeEach(async ({ page }) => {
@@ -15,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('shows default daily growth ranking', async ({ page }) => {
-  await expect(page.getByText('octocat/agent-hub')).toBeVisible()
+  await expect(page.getByTestId('repo-link-agent-hub')).toBeVisible()
   await expect(page.getByText('+20').first()).toBeVisible()
 })
 
@@ -31,34 +38,31 @@ test('switches to 30-day ranking', async ({ page }) => {
 })
 
 test('filters by plugin category', async ({ page }) => {
-  await ensureSidebar(page)
-  await page.getByTestId('category-plugin').click()
-  await expect(page.getByText('ada/claude-plugin-kit')).toBeVisible()
-  await expect(page.getByText('octocat/agent-hub')).toHaveCount(0)
+  await chooseCategory(page, 'plugin')
+  await expect(page.getByTestId('repo-link-claude-plugin-kit')).toBeVisible()
+  await expect(page.getByTestId('repo-link-agent-hub')).toHaveCount(0)
 })
 
 test('filters by category and language', async ({ page }) => {
-  await ensureSidebar(page)
-  await page.getByTestId('category-mcp').click()
-  await expect(page.getByText('mcp-server-kit')).toBeVisible()
-  await expect(page.getByText('octocat/agent-hub')).toHaveCount(0)
+  await chooseCategory(page, 'mcp')
+  await expect(page.getByTestId('repo-link-mcp-server-kit')).toBeVisible()
+  await expect(page.getByTestId('repo-link-agent-hub')).toHaveCount(0)
 
-  await page.getByTestId('category-all').click()
-  await page.getByTestId('language-select').selectOption('Python')
-  await expect(page.getByText('octocat/agent-hub')).toBeVisible()
-  await expect(page.getByText('mcp-server-kit')).toHaveCount(0)
+  await chooseCategory(page, 'all')
+  await page.locator('[data-testid="language-select"]:visible').selectOption('Python')
+  await expect(page.getByTestId('repo-link-agent-hub')).toBeVisible()
+  await expect(page.getByTestId('repo-link-mcp-server-kit')).toHaveCount(0)
 })
 
 test('searches with debounce', async ({ page }) => {
   await page.getByTestId('global-search').fill('skill')
   await page.waitForTimeout(500)
-  await expect(page.getByText('skill-collection')).toBeVisible()
-  await expect(page.getByText('octocat/agent-hub')).toHaveCount(0)
+  await expect(page.getByTestId('repo-link-skill-collection')).toBeVisible()
+  await expect(page.getByTestId('repo-link-agent-hub')).toHaveCount(0)
 })
 
 test('opens detail and restores filters on back', async ({ page }) => {
-  await ensureSidebar(page)
-  await page.getByTestId('category-agent').click()
+  await chooseCategory(page, 'agent')
   const closeButton = page.getByTestId('close-filters')
   if (await closeButton.isVisible()) {
     await closeButton.click()
@@ -67,7 +71,7 @@ test('opens detail and restores filters on back', async ({ page }) => {
   await page.getByTestId('repo-link-agent-hub').click()
   await expect(page.getByRole('heading', { name: 'octocat/agent-hub' })).toBeVisible()
   await page.getByTestId('back').click()
-  await expect(page.getByTestId('category-agent')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-testid="inline-category-agent"]:visible')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('toggles theme', async ({ page }) => {

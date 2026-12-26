@@ -153,20 +153,21 @@ function clearAll() {
 .filter-title {
   font-family: var(--font-display);
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 800;
+  color: var(--color-text-primary);
 }
 
 .filter-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
   border: 1px solid var(--color-border);
-  border-radius: 50%;
+  border-radius: 9px;
   background: transparent;
   color: var(--color-text-secondary);
-  transition: border-color 200ms ease, color 200ms ease;
+  transition: border-color 160ms ease, color 160ms ease;
 }
 
 .filter-close:hover {
@@ -177,33 +178,32 @@ function clearAll() {
 .filter-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .filter-label {
   color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .filter-options {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
 .filter-option {
-  min-height: 34px;
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 0 8px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
-  background: var(--surface-glass);
+  border-radius: 8px;
+  background: transparent;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  transition: border-color 200ms ease, color 200ms ease, background 200ms ease;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
 }
 
 .filter-option:hover {
@@ -219,33 +219,39 @@ function clearAll() {
 
 .filter-select {
   width: 100%;
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: 42px;
+  padding: 0 10px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--surface-glass);
+  border-radius: 8px;
+  background: var(--color-canvas);
   color: var(--color-text-primary);
   font-size: 13px;
+}
+
+.filter-select:hover {
+  border-color: var(--color-border-strong);
 }
 
 .filter-select:focus {
   outline: none;
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .filter-reset {
   align-self: flex-start;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
   background: transparent;
-  color: var(--color-accent);
+  color: var(--color-text-primary);
   font-size: 13px;
   font-weight: 600;
 }
 
 .filter-reset:hover {
   border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 </style>

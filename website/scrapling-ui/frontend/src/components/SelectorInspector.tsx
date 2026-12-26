@@ -73,14 +73,14 @@ export const SelectorInspector: React.FC<SelectorInspectorProps> = ({ selectedNo
             fontSize: '11px',
             fontWeight: 700,
             textTransform: 'uppercase',
-            backgroundColor: 'rgba(99, 102, 241, 0.1)',
+            backgroundColor: 'var(--accent-primary-glow)',
             color: 'var(--accent-primary)',
             padding: '2px 6px',
             borderRadius: '4px'
           }}>
             HTML 标签
           </span>
-          <span style={{ fontSize: '16px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: '#ec4899' }}>
+          <span style={{ fontSize: '16px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>
             &lt;{selectedNode.tag}&gt;
           </span>
         </div>
@@ -170,7 +170,7 @@ export const SelectorInspector: React.FC<SelectorInspectorProps> = ({ selectedNo
           display: 'flex',
           alignItems: 'center',
           gap: '10px',
-          background: 'rgba(255,255,255,0.01)',
+          background: 'rgba(148,178,214,0.03)',
           border: '1px solid var(--border-light)',
           borderRadius: 'var(--radius-md)',
           padding: '10px 12px'
@@ -186,9 +186,9 @@ export const SelectorInspector: React.FC<SelectorInspectorProps> = ({ selectedNo
             fontSize: '13px',
             fontFamily: 'var(--font-mono)',
             flexShrink: 0,
-            background: quality.score >= 85 ? 'rgba(16, 185, 129, 0.15)' : quality.score >= 70 ? 'rgba(234, 179, 8, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-            color: quality.score >= 85 ? '#10b981' : quality.score >= 70 ? '#eab308' : '#ef4444',
-            border: `2px solid ${quality.score >= 85 ? '#10b981' : quality.score >= 70 ? '#eab308' : '#ef4444'}`
+            background: quality.score >= 85 ? 'rgba(52, 211, 153, 0.15)' : quality.score >= 70 ? 'rgba(251, 191, 36, 0.15)' : 'rgba(248, 113, 113, 0.15)',
+            color: quality.score >= 85 ? 'var(--accent-success)' : quality.score >= 70 ? 'var(--accent-warn)' : 'var(--accent-error)',
+            border: `2px solid ${quality.score >= 85 ? 'var(--accent-success)' : quality.score >= 70 ? 'var(--accent-warn)' : 'var(--accent-error)'}`
           }}>
             {quality.score}
           </div>
@@ -206,7 +206,7 @@ export const SelectorInspector: React.FC<SelectorInspectorProps> = ({ selectedNo
       )}
 
       {/* Box details */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', padding: '10px 12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', background: 'rgba(148,178,214,0.03)', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', padding: '10px 12px' }}>
         <div>
           <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block' }}>位置</span>
           <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>X: {selectedNode.rect.x}px, Y: {selectedNode.rect.y}px</span>
