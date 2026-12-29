@@ -128,7 +128,7 @@ def _strategy_rng(seed: int, strategy_name: str, area: str) -> np.random.Generat
     if not isinstance(strategy_name, str) or not strategy_name:
         raise ValueError("every strategy must have a non-empty string name")
     key = hashlib.blake2b(
-        f"{strategy_name}\\0{area}".encode("utf-8"),
+        f"{strategy_name}\0{area}".encode("utf-8"),
         digest_size=8,
         person=b"lottery-backtest",
     ).digest()
