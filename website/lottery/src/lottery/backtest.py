@@ -13,9 +13,9 @@
     * ``t_stat``：``(实测均值 − 理论值) / 标准误``，零假设是“与随机无差异”；
     * ``any_prize_rate``：至少中一个奖级的比例（0–1），与理论中奖率对照；
     * ``roi``：``奖金/投入 − 1``，受是否命中一二等奖的极端影响，只看它会误判策略；
-    * ``mean_logloss``：每注前区概率的负对数似然（nats），均匀基准为 k·ln N；
-    * ``lift``：``均匀基准 − 模型对数损失``，大于 0 才说明模型比随机更有预测力；
-    * ``brier``：逐号码预测概率与 0/1 结果的均方误差。
+    * ``mean_logloss``：固定选取 k 个号码的子集负对数似然（nats/期），均匀基准为 ln C(N,k)；
+    * ``lift``：``均匀基准 − 模型对数损失``，大于 0 才说明该权重子集分布优于均匀分布；
+    * ``brier``：子集模型推导出的边际入选概率与 0/1 结果的均方误差。
 
 “概率层”比“结果层”灵敏：一次回测里一二等奖几乎必然缺席，收益率由一两注中小奖主导，
 方差远大于信号；而对数损失每一期都在提供信息。
@@ -26,7 +26,9 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
+from math import comb
 
 import numpy as np
 import pandas as pd
@@ -35,6 +37,106 @@ from .combinatorics import hypergeom_pmf, tier_probabilities
 from .config import PRIZE_TIER, Game
 from .data import LotteryData, prize_amounts
 from .models import Context, Strategy, build_context
+
+
+def _prepare_subset_weights(weights: np.ndarray, expected_size: int) -> np.ndarray:
+    """Validate relative number weights for a fixed-size product-weight subset model.
+
+    Scaling all weights by the same constant does not change a fixed-size subset
+    distribution. Zero weights receive a tiny floor so an observed subset never
+    gets an undefined log score; negative, non-finite, or all-zero inputs fail.
+    """
+    values = np.asarray(weights, dtype=float)
+    if values.ndim != 1 or len(values) < expected_size or expected_size < 0:
+        raise ValueError("weights must be a 1-D vector with at least k entries")
+    if not np.all(np.isfinite(values)) or np.any(values < 0):
+        raise ValueError("weights must be finite and non-negative")
+    maximum = float(values.max(initial=0.0))
+    if maximum <= 0:
+        raise ValueError("at least one weight must be positive")
+    scaled = values / maximum
+    return np.maximum(scaled, 1e-12)
+
+
+def _fixed_size_subset_stats(
+    weights: np.ndarray,
+    k: int,
+    selected_indices: np.ndarray,
+) -> tuple[np.ndarray, float]:
+    """Return inclusion marginals and exact NLL for a k-subset product-weight model.
+
+    The subset law is P(S) = product(weights[i] for i in S) / e_k(weights),
+    where e_k is the k-th elementary symmetric polynomial. This is an explicit
+    fixed-size probability model; it is not the distribution induced by the
+    strategies' deterministic top-k picker and tiny tie-breaking jitter.
+    """
+    w = _prepare_subset_weights(weights, k)
+    n = len(w)
+    if not 0 <= k <= n:
+        raise ValueError("k must be between zero and the number of weights")
+
+    selected = np.asarray(selected_indices, dtype=int)
+    if selected.ndim != 1 or len(selected) != k:
+        raise ValueError("selected_indices must contain exactly k indices")
+    if len(np.unique(selected)) != k or np.any(selected < 0) or np.any(selected >= n):
+        raise ValueError("selected_indices must be unique valid zero-based indices")
+
+    if k == 0:
+        return np.zeros(n, dtype=float), 0.0
+
+    log_w = np.log(w)
+
+    # Prefix/suffix dynamic programs store log elementary symmetric polynomials.
+    # logaddexp avoids overflow/underflow for sharply varying number weights.
+    prefix = np.full((n + 1, k + 1), -np.inf, dtype=float)
+    suffix = np.full((n + 1, k + 1), -np.inf, dtype=float)
+    prefix[:, 0] = 0.0
+    suffix[:, 0] = 0.0
+
+    for i in range(n):
+        for j in range(1, k + 1):
+            prefix[i + 1, j] = np.logaddexp(
+                prefix[i, j], log_w[i] + prefix[i, j - 1]
+            )
+
+    for i in range(n - 1, -1, -1):
+        for j in range(1, k + 1):
+            suffix[i, j] = np.logaddexp(
+                suffix[i + 1, j], log_w[i] + suffix[i + 1, j - 1]
+            )
+
+    log_normalizer = float(prefix[n, k])
+    inclusion = np.zeros(n, dtype=float)
+    for i in range(n):
+        log_other_subsets = -np.inf
+        for left_count in range(k):
+            right_count = k - 1 - left_count
+            log_other_subsets = np.logaddexp(
+                log_other_subsets,
+                prefix[i, left_count] + suffix[i + 1, right_count],
+            )
+        inclusion[i] = np.exp(log_w[i] + log_other_subsets - log_normalizer)
+
+    # Numerical roundoff can produce values infinitesimally outside [0, 1].
+    inclusion = np.clip(inclusion, 0.0, 1.0)
+    nll = log_normalizer - float(log_w[selected].sum())
+    return inclusion, float(nll)
+
+
+def _strategy_rng(seed: int, strategy_name: str, area: str) -> np.random.Generator:
+    """Create a reproducible RNG stream independent of strategy list order."""
+    if not isinstance(strategy_name, str) or not strategy_name:
+        raise ValueError("every strategy must have a non-empty string name")
+    key = hashlib.blake2b(
+        f"{strategy_name}\\0{area}".encode("utf-8"),
+        digest_size=8,
+        person=b"lottery-backtest",
+    ).digest()
+    stable_key = int.from_bytes(key, "little")
+    sequence = np.random.SeedSequence(
+        [int(seed), stable_key & 0xFFFFFFFF, stable_key >> 32]
+    )
+    return np.random.default_rng(sequence)
 
 
 @dataclass
@@ -79,7 +181,7 @@ def run_backtest(
         strategies: 待比较的策略实例；同一实例会在整个区间上复用。
         start: 起始期下标（0 起、含），调用方通常取最后 1500 期。
         end: 结束期下标（不含），默认到数据末尾；超过 ``data.n`` 会被截断。
-        seed: 随机种子，固定它才能复现“随机基准”与并列打散的抽样结果。
+        seed: 随机种子；每个策略、前后区分别派生稳定独立的随机流。
 
     Returns:
         :class:`BacktestResult`；``ledger`` 的行数等于 ``(end - start) × len(strategies)``。
@@ -88,17 +190,29 @@ def run_backtest(
         KeyError: ``prize_amounts`` 缺少某期奖级金额（``data/*.csv`` 与 ``*_prizes.csv``
             不一致时会触发）；或 ``start >= end`` 使汇总表为空、随后按列名排序失败。
 
-    实现要点：所有策略共用一个 ``rng``，因此策略顺序会影响各自抽到的票面；
-    各策略的 ``score`` 只读 :class:`~lottery.models.Context` 里第 t 期之前的累计量，
-    不存在未来信息泄漏。
+    概率层将 ``probabilities()`` 返回的单号码相对权重解释为固定 k 子集的乘积权重分布；
+    这不是 top-k 选号器及其并列抖动所诱导的真实抽样分布，报告只将它作为明确标注的
+    概率评分模型。每个策略的前区、后区使用独立随机流，策略列表顺序不影响结果。
     """
+    names = [strategy.name for strategy in strategies]
+    if any(not isinstance(name, str) or not name for name in names):
+        raise ValueError("every strategy must have a non-empty string name")
+    if len(set(names)) != len(names):
+        raise ValueError("strategy names must be unique within one backtest")
+
     game: Game = data.game
     end = data.n if end is None else min(end, data.n)
     ctx = build_context(data, features)
     amounts = prize_amounts(game.key)
     issues = data.df["issue"].to_numpy()
     tier_fn = PRIZE_TIER[game.key]
-    rng = np.random.default_rng(seed)
+    rngs = {
+        strategy.name: {
+            "front": _strategy_rng(seed, strategy.name, "front"),
+            "back": _strategy_rng(seed, strategy.name, "back"),
+        }
+        for strategy in strategies
+    }
 
     # 预先转成 set：结算要做 (end-start)×策略数 次交集，避免每次都做线性查找。
     actual_front = [set(np.flatnonzero(row) + 1) for row in data.front]
@@ -107,8 +221,8 @@ def run_backtest(
     ledger: list[dict] = []
     for t in range(start, end):
         for strategy in strategies:
-            front = strategy.pick_front(ctx, t, rng)
-            back = strategy.pick_back(ctx, t, rng)
+            front = strategy.pick_front(ctx, t, rngs[strategy.name]["front"])
+            back = strategy.pick_back(ctx, t, rngs[strategy.name]["back"])
             front_hits = len(actual_front[t] & set(front.tolist()))
             back_hits = len(actual_back[t] & set(back.tolist()))
             tier = tier_fn(front_hits, back_hits)
@@ -180,24 +294,26 @@ def run_backtest(
     # ---- 概率层评价 ------------------------------------------------------
     logloss_rows = []
     calib_points = []
-    # 均匀分布的每注对数损失 = k·ln N，是所有“预测力”判断的基准线。
-    uniform_ll = -np.log(1.0 / game.front_pool) * k
+    # 固定大小子集均匀分布的 NLL = ln C(N,k)，不再使用错误的 k·ln N。
+    uniform_ll = float(np.log(comb(game.front_pool, game.front_pick)))
     for strategy in strategies:
-        probs = strategy.probabilities(ctx, 0, "front")
-        if probs is None:
+        first_weights = strategy.probabilities(ctx, start, "front")
+        if first_weights is None:
             continue
         ll_values = []
         preds, outcomes = [], []
         for t in range(start, end):
-            p = strategy.probabilities(ctx, t, "front")
-            p = np.asarray(p, dtype=float)
-            # 重新归一化并截断：防止某些策略的概率和为 0 或某号码概率为 0 时 log(0)。
-            p = np.clip(p / p.sum(), 1e-12, 1)
+            raw_weights = strategy.probabilities(ctx, t, "front")
+            weights = _prepare_subset_weights(raw_weights, game.front_pick)
             y = data.front[t].astype(bool)
-            ll_values.append(-np.log(p[y]).sum())
-            preds.append(p)
+            selected = np.flatnonzero(y)
+            inclusion, nll = _fixed_size_subset_stats(
+                weights, game.front_pick, selected
+            )
+            ll_values.append(nll)
+            preds.append(inclusion)
             outcomes.append(y)
-        ll = np.array(ll_values)
+        ll = np.asarray(ll_values, dtype=float)
         preds_arr = np.concatenate(preds)
         outcomes_arr = np.concatenate(outcomes).astype(float)
         brier = float(np.mean((outcomes_arr - preds_arr) ** 2))
@@ -210,26 +326,26 @@ def run_backtest(
                 "brier": brier,
                 "uniform_brier": float(game.front_rate * (1 - game.front_rate)),
                 "per_draw": ll,
+                "score_type": "fixed_size_product_weight_subset",
             }
         )
-        # 校准：把预测概率分箱，比较预测均值与实测频率
-        # 按预测概率的十分位分箱；unique 去掉重复分位点（大量并列概率时必然出现）。
-        bins = np.quantile(preds_arr, np.linspace(0, 1, 11))
-        bins = np.unique(bins)
-        idx = np.clip(np.digitize(preds_arr, bins[1:-1]), 0, len(bins) - 2)
-        for b in range(len(bins) - 1):
-            mask = idx == b
-            if mask.sum() < 30:
-                continue
-            calib_points.append(
-                {
-                    "strategy": strategy.name,
-                    "bin": b,
-                    "predicted": float(preds_arr[mask].mean()),
-                    "observed": float(outcomes_arr[mask].mean()),
-                    "count": int(mask.sum()),
-                }
-            )
+        # 校准使用由固定大小子集分布精确推导出的边际入选概率。
+        bins = np.unique(np.quantile(preds_arr, np.linspace(0, 1, 11)))
+        if len(bins) >= 2:
+            idx = np.clip(np.digitize(preds_arr, bins[1:-1]), 0, len(bins) - 2)
+            for b in range(len(bins) - 1):
+                mask = idx == b
+                if mask.sum() < 30:
+                    continue
+                calib_points.append(
+                    {
+                        "strategy": strategy.name,
+                        "bin": b,
+                        "predicted": float(preds_arr[mask].mean()),
+                        "observed": float(outcomes_arr[mask].mean()),
+                        "count": int(mask.sum()),
+                    }
+                )
     logloss = pd.DataFrame(logloss_rows)
     calibration = pd.DataFrame(calib_points)
 
