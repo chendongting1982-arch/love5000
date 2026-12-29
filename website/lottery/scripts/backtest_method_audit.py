@@ -25,7 +25,9 @@ result = run_backtest(
     seed=20261104,
 )
 
-result.summary.to_csv(OUT / "dlt_result_summary.csv", index=False)
+result.summary[
+    ["strategy", "draws", "mean_front_hits", "theoretical_hits", "diff", "se", "t_stat"]
+].to_csv(OUT / "dlt_result_summary.csv", index=False)
 result.logloss.drop(columns=["per_draw"], errors="ignore").to_csv(
     OUT / "dlt_probability_scores.csv", index=False
 )
