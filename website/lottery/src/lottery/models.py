@@ -16,8 +16,9 @@
 基类与 7 个子类、:func:`default_strategies`。
 
 接口约定：``score()`` 返回值越大越优先；``probabilities()`` 返回 ``None`` 表示该策略
-不提供概率预测（因而不参与对数损失与校准评估）；``pick_front()`` / ``pick_back()``
-返回 1 起的升序号码数组。
+不提供概率评分权重；否则返回一维非负相对权重。回测将这些权重解释为固定选取数量的
+乘积权重子集分布，并由此推导边际入选概率。该分布不是确定性 top-k 选号及其并列抖动
+所诱导的实际抽样分布；``pick_front()`` / ``pick_back()`` 返回 1 起的升序号码数组。
 
 时间边界：除 :class:`ColdStrategy` 在 ``t=0`` 的退化情形外，所有策略都只读取第 t 期
 之前的累计量，回测不存在未来信息泄漏（真实回测起点远大于 0，不会触发该退化）。
@@ -183,7 +184,7 @@ class Strategy:
         raise NotImplementedError
 
     def probabilities(self, ctx: Context, t: int, area: str) -> np.ndarray | None:
-        """返回每个号码的边缘出现概率（和为 1），或 ``None`` 表示不提供概率预测。"""
+        """返回固定大小子集模型的单号码相对权重（不要求和为 1），或 None。"""
         return None
 
     # --- 通用选号 -------------------------------------------------------
@@ -263,7 +264,7 @@ class HotStrategy(Strategy):
         return self._counts(ctx, t, area)
 
     def probabilities(self, ctx: Context, t: int, area: str) -> np.ndarray:
-        """把窗口计数做拉普拉斯平滑（α=1）后变成概率，便于与其他策略比较对数损失。"""
+        """把窗口计数做拉普拉斯平滑（α=1）后变成相对权重，供固定大小子集模型评分。"""
         counts = self._counts(ctx, t, area)
         alpha = 1.0
         p = (counts + alpha) / (counts.sum() + alpha * len(counts))
@@ -313,7 +314,7 @@ class BayesStrategy(Strategy):
         return self.probabilities(ctx, t, area)
 
     def probabilities(self, ctx: Context, t: int, area: str) -> np.ndarray:
-        """后验均值 ``(c_i + α) / (Σc + αK)``，结果和为 1。"""
+        """后验均值 ``(c_i + α) / (Σc + αK)``；作为相对权重输入固定大小子集模型。"""
         counts = self._counts(ctx, t, area)
         return (counts + self.prior) / (counts.sum() + self.prior * len(counts))
 
@@ -345,7 +346,7 @@ class MarkovStrategy(Strategy):
         return self._rate(ctx, t, area)
 
     def probabilities(self, ctx: Context, t: int, area: str) -> np.ndarray:
-        """把条件概率归一化成和为 1 的分布，作为“号码边缘概率”参与对数损失评估。"""
+        """归一化条件概率作为相对权重，供固定大小子集模型评分；不是最终边际入选概率。"""
         p = self._rate(ctx, t, area)
         return p / p.sum()
 
