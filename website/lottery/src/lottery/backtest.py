@@ -291,61 +291,65 @@ def run_backtest(
         ignore_index=True,
     )
 
-    # ---- 概率层评价 ------------------------------------------------------
+    # ---- 概率层评价：前区与后区分别评分 -------------------------------
     logloss_rows = []
     calib_points = []
-    # 固定大小子集均匀分布的 NLL = ln C(N,k)，不再使用错误的 k·ln N。
-    uniform_ll = float(np.log(comb(game.front_pool, game.front_pick)))
-    for strategy in strategies:
-        first_weights = strategy.probabilities(ctx, start, "front")
-        if first_weights is None:
-            continue
-        ll_values = []
-        preds, outcomes = [], []
-        for t in range(start, end):
-            raw_weights = strategy.probabilities(ctx, t, "front")
-            weights = _prepare_subset_weights(raw_weights, game.front_pick)
-            y = data.front[t].astype(bool)
-            selected = np.flatnonzero(y)
-            inclusion, nll = _fixed_size_subset_stats(
-                weights, game.front_pick, selected
+    for area in ("front", "back"):
+        pool = game.front_pool if area == "front" else game.back_pool
+        pick = game.front_pick if area == "front" else game.back_pick
+        uniform_ll = float(np.log(comb(pool, pick)))
+        uniform_brier = float((pick / pool) * (1.0 - pick / pool))
+        for strategy in strategies:
+            first_weights = strategy.probabilities(ctx, start, area)
+            if first_weights is None:
+                continue
+            ll_values = []
+            preds, outcomes = [], []
+            matrix = data.front if area == "front" else data.back
+            for t in range(start, end):
+                raw_weights = strategy.probabilities(ctx, t, area)
+                weights = _prepare_subset_weights(raw_weights, pick)
+                y = matrix[t].astype(bool)
+                selected = np.flatnonzero(y)
+                inclusion, nll = _fixed_size_subset_stats(weights, pick, selected)
+                ll_values.append(nll)
+                preds.append(inclusion)
+                outcomes.append(y)
+            ll = np.asarray(ll_values, dtype=float)
+            preds_arr = np.concatenate(preds)
+            outcomes_arr = np.concatenate(outcomes).astype(float)
+            brier = float(np.mean((outcomes_arr - preds_arr) ** 2))
+            logloss_rows.append(
+                {
+                    "strategy": strategy.name,
+                    "area": area,
+                    "mean_logloss": float(ll.mean()),
+                    "uniform_logloss": uniform_ll,
+                    "lift": uniform_ll - float(ll.mean()),
+                    "brier": brier,
+                    "uniform_brier": uniform_brier,
+                    "per_draw": ll,
+                    "score_type": "fixed_size_product_weight_subset",
+                }
             )
-            ll_values.append(nll)
-            preds.append(inclusion)
-            outcomes.append(y)
-        ll = np.asarray(ll_values, dtype=float)
-        preds_arr = np.concatenate(preds)
-        outcomes_arr = np.concatenate(outcomes).astype(float)
-        brier = float(np.mean((outcomes_arr - preds_arr) ** 2))
-        logloss_rows.append(
-            {
-                "strategy": strategy.name,
-                "mean_logloss": float(ll.mean()),
-                "uniform_logloss": uniform_ll,
-                "lift": uniform_ll - float(ll.mean()),
-                "brier": brier,
-                "uniform_brier": float(game.front_rate * (1 - game.front_rate)),
-                "per_draw": ll,
-                "score_type": "fixed_size_product_weight_subset",
-            }
-        )
-        # 校准使用由固定大小子集分布精确推导出的边际入选概率。
-        bins = np.unique(np.quantile(preds_arr, np.linspace(0, 1, 11)))
-        if len(bins) >= 2:
-            idx = np.clip(np.digitize(preds_arr, bins[1:-1]), 0, len(bins) - 2)
-            for b in range(len(bins) - 1):
-                mask = idx == b
-                if mask.sum() < 30:
-                    continue
-                calib_points.append(
-                    {
-                        "strategy": strategy.name,
-                        "bin": b,
-                        "predicted": float(preds_arr[mask].mean()),
-                        "observed": float(outcomes_arr[mask].mean()),
-                        "count": int(mask.sum()),
-                    }
-                )
+            # 校准使用由固定大小子集分布精确推导出的边际入选概率。
+            bins = np.unique(np.quantile(preds_arr, np.linspace(0, 1, 11)))
+            if len(bins) >= 2:
+                idx = np.clip(np.digitize(preds_arr, bins[1:-1]), 0, len(bins) - 2)
+                for bin_index in range(len(bins) - 1):
+                    mask = idx == bin_index
+                    if mask.sum() < 30:
+                        continue
+                    calib_points.append(
+                        {
+                            "strategy": strategy.name,
+                            "area": area,
+                            "bin": bin_index,
+                            "predicted": float(preds_arr[mask].mean()),
+                            "observed": float(outcomes_arr[mask].mean()),
+                            "count": int(mask.sum()),
+                        }
+                    )
     logloss = pd.DataFrame(logloss_rows)
     calibration = pd.DataFrame(calib_points)
 
