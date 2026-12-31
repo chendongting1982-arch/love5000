@@ -44,7 +44,7 @@ jobs:
         run: python -X utf8 -m unittest discover -s tests -v
 
   dlt_backtest:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

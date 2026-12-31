@@ -37,6 +37,26 @@ result.logloss.drop(columns=["per_draw"], errors="ignore").to_csv(
 result.calibration.to_csv(OUT / "dlt_calibration.csv", index=False)
 result.ledger.to_csv(OUT / "dlt_ticket_ledger.csv", index=False)
 
+# Preserve chronological per-draw NLL so performance can be audited in fixed,
+# non-overlapping time blocks rather than inferred from one aggregate score.
+score_rows = []
+for _, score in result.logloss.iterrows():
+    for offset, nll in enumerate(score["per_draw"]):
+        t = result.start + offset
+        score_rows.append({
+            "t": t,
+            "issue": str(data.df["issue"].iloc[t]),
+            "date": str(data.df["date"].iloc[t].date()),
+            "strategy": score["strategy"],
+            "area": score["area"],
+            "nll": float(nll),
+            "uniform_nll": float(score["uniform_logloss"]),
+            "lift": float(score["uniform_logloss"] - nll),
+        })
+pd.DataFrame(score_rows).to_csv(
+    OUT / "dlt_probability_scores_by_draw.csv", index=False
+)
+
 payload = {
     "game": result.game,
     "data_first_issue": str(data.df["issue"].iloc[0]),
